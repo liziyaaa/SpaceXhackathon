@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>出口见 · 管理员侧台</title><meta name="theme-color" content="#123e38"><link rel="stylesheet" href="/style.css"></head>
+<body><main class="desk"><header><strong><i></i>出口见</strong><a href="/ops/board/">运营看板 ↗</a></header>
+<div class="kicker">管理员入口　·　二楼侧台</div>
+<h1>本局取图码</h1>
+<p>生成后把二维码和四位码显示在出口屏幕上。玩家 90 秒内扫码直接取图，错过可到首页输入四位码，24 小时内有效。不需要工作人员再确认。</p>
+<div class="split">
+<section class="panel" aria-live="polite">
+<div id="request"><span class="label">新的一局</span><h2>玩完了？生成取图码</h2>
+<p>当前只使用两张内置插画，不接收真实照片。</p>
+<label><input type="checkbox" id="consent">已取得本局拍摄与上传同意</label>
+<button id="issue" disabled>生成本局取图码</button></div>
+<div id="issued" hidden><div class="row"><b>本局四位取图码</b><b id="ttl"></b></div>
+<div class="code" id="pin">····</div>
+<img id="qr" alt="玩家扫码领取本局纪念卡">
+<a target="_blank" rel="noopener" id="simulate">在本机新窗口模拟扫码 ↗</a>
+<p class="tip">二维码 <span id="qrSeconds">90</span> 秒内有效。四位码 24 小时内可在首页输入下载。</p>
+<button id="cancel" class="ghost">取消并清除本局</button></div>
+<div id="finish" hidden><span class="label">本局已结束</span><h2 id="summary"></h2><p id="explain"></p><button id="next">开始下一局</button></div>
+<p id="error" role="alert"></p></section>
+<section class="panel"><span class="label">取图统计</span><h2>服务累计</h2>
+<div class="row"><span>已出码</span><b id="created">—</b></div>
+<div class="row"><span>已领取</span><b id="claimed">—</b></div>
+<div class="row"><span>已下载</span><b id="saved">—</b></div>
+<div class="row"><span>领取率</span><b id="pct">—</b></div>
+<p class="tip" id="sync">正在同步…</p>
+<p class="tip">滑行、开局、胜负和设备状态仍是模拟数据，见运营看板。</p></section>
+</div>
+<footer>仅管理员可见，请勿投屏到公共屏幕。玩家取图入口在网站首页。</footer>
+</main><script src="/logout.js"></script><script src="/app.js"></script></body></html>

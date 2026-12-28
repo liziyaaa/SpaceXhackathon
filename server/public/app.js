@@ -15,16 +15,18 @@ async function api(path, payload) {
   if (!response.ok) throw Object.assign(new Error(data.error),{status:response.status})
   return data
 }
-async function desk(){
-  const {sampleOnly}=await api('desk')
-  if(sampleOnly){
-    $('request').querySelector('p').textContent='只使用两张示例插画。扫码核对后，本局相册最多保留 24 小时，也可提前删除。'
-    $('consent').nextSibling.textContent='我同意创建本局插画相册'
-    $('skip').textContent='只玩游戏，不取图'
-    $('simulate').textContent='在此设备上打开领取页 ↗'
-    $('qr').alt='玩家扫码领取本局纪念卡'
-    $('issued').querySelector('.tip').textContent='请玩家用手机扫码，核对四位数字后再确认领取。'
+async function home(){
+  $('codeForm').onsubmit=async e=>{
+    e.preventDefault()
+    $('error').textContent=''
+    try{
+      const result=await api('code',{code:$('code').value.trim()})
+      location.href='/take/#open='+result.round
+    }catch(e){error(e)}
   }
+}
+async function admin(){
+  await api('desk')
   const round=crypto.randomUUID()
   let timer
   function done(title,text){
@@ -35,51 +37,50 @@ async function desk(){
     $('qr').removeAttribute('src')
     $('simulate').removeAttribute('href')
     $('error').textContent=''
-    document.querySelector('.ticket').hidden=true
-    document.querySelector('.split').style.gridTemplateColumns='1fr'
   }
   $('next').onclick=()=>location.reload()
   $('consent').onchange=()=>{$('issue').disabled=!$('consent').checked}
-  $('skip').onclick=()=>done('游戏照常完成','没有上传示例图，也没有创建取图码。')
   $('issue').onclick=async()=>{
     if(!$('consent').checked)return
     $('issue').disabled=true
-    $('skip').disabled=true
-    try {
-      const form=sampleOnly?{round,agree:'yes'}:new FormData()
-      if(!sampleOnly){
-        form.set('round',round);form.set('agree','yes')
-        for(const k of ['entry','exit']){
-          const r=await fetch('/sample/'+k+'.jpg')
-          form.append(k,await r.blob(),k+'.jpg')
-        }
-      }
-      const result=await api('issue',form)
+    try{
+      const result=await api('issue',{round,agree:'yes'})
       $('error').textContent=''
       hide('request');show('issued')
+      $('pin').textContent=result.code
       $('qr').src='data:image/png;base64,'+result.qr
       $('simulate').href=result.link
+      $('qrSeconds').textContent=result.seconds
       const end=Date.now()+result.seconds*1000
-      function tick(){
+      const tick=()=>{
         const t=Math.ceil((end-Date.now())/1000)
-        $('ttl').textContent=t+' 秒'
-        if(t<=0) done('二维码已失效','未领取的示例图已经到期。')
+        $('ttl').textContent=t>0?'二维码还剩 '+t+' 秒':'二维码已失效'
       }
       tick();timer=setInterval(tick,500)
-    }catch(e){error(e);$('issue').disabled=false;$('skip').disabled=false}
+      sync()
+    }catch(e){error(e);$('issue').disabled=false}
   }
-  async function approve(cancel){
+  $('cancel').onclick=async()=>{
     try{
-      await api('confirm',{round,pin:$('match').value,cancel:cancel?'yes':'no'})
-      if(cancel) done('取图已取消','这一局的相册已清除。')
-      else done('已经发到玩家手机','原二维码已失效。请在已核对的浏览器里下载照片。')
+      await api('cancel',{round})
+      done('本局已取消','取图码和二维码都已清除。')
+    }catch(e){error(e)}
+  }
+  async function sync(){
+    try{
+      const {created,claimed,saved}=await api('overview')
+      $('created').textContent=created
+      $('claimed').textContent=claimed
+      $('saved').textContent=saved
+      $('pct').textContent=created?(claimed/created*100).toFixed(1)+'%':'—'
+      $('sync').textContent='同步于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})
     }catch(e){
-      if(e.status===410)done('取图已结束',e.message)
-      else error(e)
+      if(e.status===401){location.reload();return}
+      $('sync').textContent='暂时无法连接服务'
     }
   }
-  $('form').onsubmit=e=>{e.preventDefault();approve(false)}
-  $('cancel').onclick=()=>approve(true)
+  sync()
+  setInterval(()=>{if(!document.hidden)sync()},15000)
 }
 async function take(){
   const fragment=location.hash.slice(1)
@@ -89,7 +90,7 @@ async function take(){
   let round, timer, ready=false
   function close(message){
     clearTimeout(timer)
-    hide('mine');hide('waiting');show('gone')
+    hide('mine');show('gone')
     $('why').textContent=message
     for(const k of ['entry','exit']){$(k).removeAttribute('src');$(k+'Save').removeAttribute('href')}
     sessionStorage.removeItem('album')
@@ -103,32 +104,32 @@ async function take(){
       round=result.round
       sessionStorage.setItem('album',JSON.stringify(result))
     }catch(e){return close(e.message)}
+  }else if(returning){
+    round=fragment.slice(5)
+  }else{
+    const saved=JSON.parse(sessionStorage.getItem('album')||'null')
+    if(!saved)return close('请扫描出口屏幕上的二维码，或回到首页输入四位取图码。')
+    round=saved.round
   }
-  const info=returning?{round:fragment.slice(5),pin:'····'}:JSON.parse(sessionStorage.getItem('album')||'null')
-  if(!info) return close('请重新扫描侧台上的本局二维码。')
-  round=info.round
-  $('pin').textContent=info.pin
   const route='album/'+round
   async function refresh(){
     clearTimeout(timer)
     try{
       const state=await api(route)
       $('error').textContent=''
-      if(state.ready){
-        if(!ready){
-          ready=true
-          // 回访只保留场次引用，仍需原浏览器的 HttpOnly 凭据。
-          history.replaceState(null,'',location.pathname+'#open='+round)
-          sessionStorage.removeItem('album')
-          hide('waiting');show('mine')
-          for(const k of ['entry','exit']){
-            $(k).src='/api/'+route+'/'+k+'/'
-            $(k+'Save').href=$(k).src+'?download=1'
-          }
+      if(!ready){
+        ready=true
+        // 回访只保留场次引用，仍需本浏览器的 HttpOnly 凭据。
+        history.replaceState(null,'',location.pathname+'#open='+round)
+        show('mine')
+        for(const k of ['entry','exit']){
+          $(k).src='/api/'+route+'/'+k+'/'
+          $(k+'Save').href=$(k).src+'?download=1'
         }
-        $('limit').textContent='请在 '+new Date(Date.now()+state.seconds*1000).toLocaleString('zh-CN',{hour12:false})+' 前保存。'
-      }else $('clock').textContent='等待侧台核对 · 还剩 '+state.seconds+' 秒'
-      timer=setTimeout(refresh,ready?Math.min(30000,(state.seconds+1)*1000):1050)
+      }
+      $('pin').textContent=state.code
+      $('limit').textContent='请在 '+new Date(Date.now()+state.seconds*1000).toLocaleString('zh-CN',{hour12:false})+' 前保存。'
+      timer=setTimeout(refresh,Math.min(30000,(state.seconds+1)*1000))
     }catch(e){
       if(e.status===410)return close(e.message)
       error(e);timer=setTimeout(refresh,2500)
@@ -172,5 +173,6 @@ async function take(){
   window.addEventListener('pageshow',e=>{if(e.persisted && $('gone').hidden)refresh()})
   await refresh()
 }
-if($('issue'))desk().catch(error)
+if($('codeForm'))home().catch(error)
+else if($('issue'))admin().catch(error)
 else take().catch(error)

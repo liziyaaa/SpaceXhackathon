@@ -12,9 +12,9 @@ from django.test import Client
 
 TMP = tempfile.TemporaryDirectory()
 HOST = "slide.example.test"
-PASSWORDS = {role: secrets.token_urlsafe(24) for role in ("desk", "ops")}
+PASSWORD = secrets.token_urlsafe(24)
 os.environ.update(STATE_DIRECTORY=TMP.name, SX_HOST=HOST, SX_SECRET=secrets.token_urlsafe(64),
-                  **{"SX_"+k.upper(): hashlib.sha256(v.encode()).hexdigest() for k,v in PASSWORDS.items()})
+                  SX_OPS=hashlib.sha256(PASSWORD.encode()).hexdigest())
 import live
 
 
@@ -30,9 +30,9 @@ def post(client, url, **data):
                        HTTP_X_CSRFTOKEN=client.cookies["__Host-sxcsrf"].value)
 
 
-def login(role):
+def login():
     client = browser()
-    response = post(client, live.ROLES[role][1], password=PASSWORDS[role])
+    response = post(client, "/ops/", password=PASSWORD)
     assert response.status_code == 302, response.status_code
     return client
 
@@ -43,79 +43,136 @@ class Live(unittest.TestCase):
         connection = sqlite3.connect(live.DB)
         connection.executescript(live.SCHEMA)
         connection.close()
-        self.desk = login("desk")
-        self.ops = login("ops")
+        self.admin = login()
         self.round = str(uuid.uuid4())
         self.route = "/api/album/"+self.round+"/"
 
     def issue(self):
-        return post(self.desk, "/api/issue/", round=self.round, agree="yes")
+        return post(self.admin, "/api/issue/", round=self.round, agree="yes")
 
     def ticket(self):
         result = self.issue().json()
         self.assertTrue(result["qr"].startswith("iVBOR"))
         self.assertTrue(result["link"].startswith("https://"+HOST+"/take/#"))
-        return result["link"].split("#")[1]
+        self.assertRegex(result["code"], r"^[0-9]{4}$")
+        self.assertEqual(result["seconds"], 90)
+        return result["link"].split("#")[1], result["code"]
+
+    def wrong(self, code):
+        return "0000" if code != "0000" else "1111"
+
+    def test_pages(self):
+        guest = browser()
+        home = guest.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn("四位取图码", home.content.decode())
+        self.assertNotIn("/ops/", home.content.decode())
+        self.assertEqual(guest.get("/console.html").status_code, 404)
+        self.assertEqual(guest.get("/desk.html").status_code, 404)
+        for asset in ("/app.js", "/style.css", "/logout.js", "/ops/main.js", "/ops/main.css",
+                      "/ops/app.webmanifest", "/ops/icon-192.png", "/ops/offline.html", "/take/"):
+            self.assertEqual(guest.get(asset).status_code, 200, asset)
+        self.assertIn("管理员口令", guest.get("/ops/").content.decode())
+        self.assertEqual(guest.get("/ops/board/").status_code, 302)
+        self.assertIn("生成本局取图码", self.admin.get("/ops/").content.decode())
+        self.assertEqual(self.admin.get("/ops/board/").status_code, 200)
 
     def test_permissions(self):
-        for client in (self.desk, browser()):
-            self.assertEqual(client.get("/api/overview/").status_code, 401)
-        self.assertEqual(self.ops.get("/api/desk/").status_code, 401)
-        self.assertIn("生成本局取图码", self.desk.get("/").content.decode())
-        self.assertIn("玩法偏好", self.ops.get("/ops/").content.decode())
-        self.assertIn("输入口令", browser().get("/ops/").content.decode())
-        self.assertEqual(browser().get("/")["Referrer-Policy"], "same-origin")
-        self.assertEqual(post(self.ops, "/", password=PASSWORDS["ops"]).status_code, 403)
-        self.assertEqual(self.desk.post("/", "logout=1", content_type="application/x-www-form-urlencoded").status_code, 403)
-        self.assertEqual(self.desk.post("/api/issue/", {"input": "invalid"}).status_code, 415)
-        self.assertEqual(self.desk.get("/health/", HTTP_X_FORWARDED_PROTO="http").status_code, 400)
-        self.assertEqual(self.desk.get("/health/", HTTP_HOST="untrusted.example").status_code, 400)
-        self.assertEqual(self.ops.get("/ops/")["Cache-Control"], "private, no-store")
-        old = self.ops.cookies["__Host-ops"].value
-        post(self.ops, "/ops/", logout="1")
-        self.ops.cookies["__Host-ops"] = old
-        self.assertEqual(self.ops.get("/api/overview/").status_code, 401)
+        guest = browser()
+        self.assertEqual(guest.get("/api/overview/").status_code, 401)
+        self.assertEqual(self.admin.get("/api/overview/").status_code, 200)
+        self.assertEqual(guest.get("/api/desk/").status_code, 401)
+        self.assertEqual(post(guest, "/api/issue/", round=self.round, agree="yes").status_code, 401)
+        self.assertEqual(post(guest, "/api/cancel/", round=self.round).status_code, 401)
+        self.assertEqual(self.admin.post("/api/issue/", {"input": "invalid"}).status_code, 415)
+        self.assertEqual(self.admin.get("/health/", HTTP_X_FORWARDED_PROTO="http").status_code, 400)
+        self.assertEqual(self.admin.get("/health/", HTTP_HOST="untrusted.example").status_code, 400)
+        self.assertEqual(self.admin.get("/ops/")["Cache-Control"], "private, no-store")
+        old = self.admin.cookies["__Host-admin"].value
+        post(self.admin, "/ops/", logout="1")
+        self.admin.cookies["__Host-admin"] = old
+        self.assertEqual(self.admin.get("/api/overview/").status_code, 401)
+        self.assertEqual(self.admin.get("/ops/board/").status_code, 302)
+        self.assertIn("管理员口令", self.admin.get("/ops/").content.decode())
 
-    def test_album(self):
+    def test_issue_validation(self):
+        self.assertEqual(post(self.admin, "/api/issue/", round=self.round, agree="no").status_code, 400)
+        self.assertEqual(post(self.admin, "/api/issue/", round="not-a-uuid", agree="yes").status_code, 400)
+        self.assertEqual(self.admin.get("/api/overview/").json(), {"created": 0, "claimed": 0, "saved": 0})
+
+    def test_scan_then_code(self):
         a, b = browser(), browser()
-        ticket = self.ticket()
+        ticket, code = self.ticket()
         self.assertEqual(self.issue().status_code, 409)
-        pin = post(a, "/api/pair/", ticket=ticket).json()["pin"]
-        self.assertNotEqual(post(b, "/api/pair/", ticket=ticket).json()["pin"], pin)
-        self.assertEqual(a.get(self.route+"exit/").status_code, 410)
-        self.assertFalse(a.get(self.route).json()["ready"])
-        for desk, status in [(login("desk"),410), (self.desk,200), (self.desk,410)]:
-            self.assertEqual(post(desk, "/api/confirm/", round=self.round, pin=pin).status_code, status)
-        self.assertTrue(a.get(self.route).json()["ready"])
-        self.assertEqual(post(b, "/api/pair/", ticket=ticket).status_code, 410)
-        for client in (b,self.desk,self.ops):
-            self.assertEqual(client.get(self.route+"entry/").status_code, 410)
-            self.assertEqual(post(client, self.route+"remove/", confirm="yes").status_code, 410)
-        for side in ("entry","exit"):
-            res = a.get(self.route+side+"/?download=1")
+        result = post(a, "/api/pair/", ticket=ticket).json()
+        self.assertEqual(result["round"], self.round)
+        self.assertEqual(result["code"], code)
+        # 扫码即可取图，没有工作人员确认环节。
+        state = a.get(self.route).json()
+        self.assertTrue(state["ready"])
+        self.assertEqual(state["code"], code)
+        # 另一台设备没有本局凭据。
+        self.assertEqual(b.get(self.route).status_code, 410)
+        self.assertEqual(b.get(self.route+"entry/").status_code, 410)
+        # 凭四位码，任意浏览器都能取图。
+        self.assertEqual(post(b, "/api/code/", code=code).status_code, 200)
+        self.assertTrue(b.get(self.route).json()["ready"])
+        self.assertEqual(post(browser(), "/api/code/", code=self.wrong(code)).status_code, 404)
+        for side in ("entry", "exit"):
+            res = b.get(self.route+side+"/?download=1")
             self.assertEqual(res["Content-Type"], "image/jpeg")
             self.assertEqual(res.content, (live.BASE/"sample"/(side+".jpg")).read_bytes())
-        self.assertEqual(post(a,self.route+"remove/", confirm="yes").status_code, 200)
+        # 同一局多次领取只计一次领取。
+        self.assertEqual(self.admin.get("/api/overview/").json(), {"created": 1, "claimed": 1, "saved": 1})
+        self.assertEqual(post(a, self.route+"remove/", confirm="yes").status_code, 200)
         self.assertEqual(a.get(self.route).status_code, 410)
+        self.assertEqual(b.get(self.route+"exit/").status_code, 410)
+        self.assertEqual(post(browser(), "/api/code/", code=code).status_code, 404)
         self.assertEqual(self.issue().status_code, 409)
-        self.assertEqual(self.ops.get("/api/overview/").json(), {"created":1, "claimed":1, "saved":1})
 
-    def test_expiration(self):
-        ticket = self.ticket()
+    def test_qr_expiry_keeps_code(self):
+        ticket, code = self.ticket()
         with live.transaction() as db:
-            db.execute("UPDATE albums SET expires=0")
+            db.execute("UPDATE rounds SET qr_expires=0")
         self.assertEqual(post(browser(), "/api/pair/", ticket=ticket).status_code, 410)
-        self.assertEqual(self.issue().status_code, 409)
-        with live.transaction() as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM albums").fetchone()[0], 0)
+        self.assertEqual(post(browser(), "/api/code/", code=code).status_code, 200)
 
-    def test_cancel_and_login_limit(self):
-        self.assertEqual(post(self.desk,"/api/issue/",round=self.round,agree="no").status_code, 400)
-        ticket = self.ticket()
-        self.assertEqual(post(self.desk, "/api/confirm/", round=self.round, cancel="yes").status_code, 200)
+    def test_round_expiry(self):
+        ticket, code = self.ticket()
+        with live.transaction() as db:
+            db.execute("UPDATE rounds SET expires=0")
         self.assertEqual(post(browser(), "/api/pair/", ticket=ticket).status_code, 410)
+        self.assertEqual(post(browser(), "/api/code/", code=code).status_code, 404)
+        with live.transaction() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM rounds").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT count(*) FROM grants").fetchone()[0], 0)
+
+    def test_code_limit(self):
+        ticket, code = self.ticket()
+        guest = browser()
         for i in range(9):
-            self.assertEqual(post(browser(), "/", password="invalid").status_code, 403 if i<8 else 429)
+            self.assertEqual(post(guest, "/api/code/", code=self.wrong(code)).status_code, 404 if i < 8 else 429)
+        self.assertEqual(post(guest, "/api/code/", code=code).status_code, 429)
+
+    def test_code_success_resets_limit(self):
+        ticket, code = self.ticket()
+        guest = browser()
+        for _ in range(3):
+            self.assertEqual(post(guest, "/api/code/", code=self.wrong(code)).status_code, 404)
+        self.assertEqual(post(guest, "/api/code/", code=code).status_code, 200)
+        self.assertEqual(post(guest, "/api/code/", code=self.wrong(code)).status_code, 404)
+
+    def test_cancel(self):
+        ticket, code = self.ticket()
+        self.assertEqual(post(self.admin, "/api/cancel/", round=self.round).status_code, 200)
+        self.assertEqual(post(browser(), "/api/pair/", ticket=ticket).status_code, 410)
+        self.assertEqual(post(browser(), "/api/code/", code=code).status_code, 404)
+        self.assertEqual(post(self.admin, "/api/cancel/", round=self.round).status_code, 410)
+        self.assertEqual(self.issue().status_code, 409)
+
+    def test_login_limit(self):
+        for i in range(9):
+            self.assertEqual(post(browser(), "/ops/", password="invalid").status_code, 403 if i < 8 else 429)
 
 
 if __name__ == "__main__":
