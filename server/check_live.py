@@ -64,6 +64,7 @@ class Live(unittest.TestCase):
         self.assertIn("生成本局取图码", self.desk.get("/").content.decode())
         self.assertIn("玩法偏好", self.ops.get("/ops/").content.decode())
         self.assertIn("输入口令", browser().get("/ops/").content.decode())
+        self.assertEqual(browser().get("/")["Referrer-Policy"], "same-origin")
         self.assertEqual(post(self.ops, "/", password=PASSWORDS["ops"]).status_code, 403)
         self.assertEqual(self.desk.post("/", "logout=1", content_type="application/x-www-form-urlencoded").status_code, 403)
         self.assertEqual(self.desk.post("/api/issue/", {"input": "invalid"}).status_code, 415)

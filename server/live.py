@@ -86,7 +86,8 @@ def guard(handler):
         response = handler(request)
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"
-        response["Referrer-Policy"] = "no-referrer"
+        # 浏览器表单需要同源 Origin 才能通过 HTTPS CSRF 校验。
+        response["Referrer-Policy"] = "same-origin"
         response["X-Frame-Options"] = "DENY"
         response["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response["Content-Security-Policy"] = (
