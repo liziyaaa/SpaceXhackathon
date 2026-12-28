@@ -1,0 +1,44 @@
+# 本地凭据与运行环境
+.env
+.env.*
+!.env.example
+.ssh/
+*.key
+*.pem
+*.p12
+*.pfx
+*.ppk
+id_ed25519*
+id_rsa*
+.dsh-acl-recovery/
+secrets.h
+wifi_credentials.h
+sdkconfig
+sdkconfig.old
+nvsfactory*.bin
+nvs*.bin
+
+# 现场原始资料与运行数据
+庭院滑梯实景/
+*报名*.xlsx
+*报名*.csv
+*含邮箱*.xlsx
+captures/
+recordings/
+uploads/
+private/
+*.sqlite3
+*.log
+
+# 构建产物与本地工具
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+firmware/**/build/
+firmware/**/managed_components/
+firmware/**/.pio/
+*.elf
+*.map
+.DS_Store
+Thumbs.db

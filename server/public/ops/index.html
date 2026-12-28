@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#123e38"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="出口见"><title>出口见 · 运营看板</title><link rel="manifest" href="/ops/app.webmanifest"><link rel="apple-touch-icon" href="/ops/icon-180.png"><link rel="stylesheet" href="/ops/main.css"></head>
+<body><main><header><div class="brand"><img src="/ops/icon-192.png" alt="">出口见<span>运营看板</span></div><button id="refresh" aria-label="刷新看板"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg></button></header>
+<div id="sync" role="status">正在同步取图统计</div>
+<div class="row title"><h1>三楼 → 二楼</h1><div role="group" aria-label="切换统计时段"><button class="range" aria-pressed="true">今日</button><button class="range" aria-pressed="false">昨日</button></div></div>
+<div id="status" hidden>暂时离线。联网后自动刷新，不显示旧数据。</div>
+<div id="content" hidden><section class="hero"><div class="row"><b>有效滑行人次</b><span class="tag">场景模拟</span></div>
+<div class="big"><strong id="total"></strong> 人次</div>
+<div class="row graphHead"><span>分时滑行人次</span><span id="point"></span></div><div class="bars" id="bars"></div>
+<div class="row axis"><span>09 时</span><span>12 时</span><span>15 时</span><span>18 时</span></div></section>
+<div class="kpis"><section><span>游戏开局</span><b id="started"></b><small id="expired"></small></section><section><span>完成率</span><b id="rate"></b><small id="completed"></small></section></div>
+<section class="white"><div class="row"><h2>玩法偏好</h2><small>按开局统计</small></div><div id="games"></div></section>
+<section class="white" id="pickup"><div class="row"><h2>纪念照领取</h2><small>本机服务启动以来</small></div>
+<div class="funnel"><div><b id="created"></b>已出码</div><div><b id="claimed"></b>已领取</div><div><b id="pct"></b>领取率</div></div></section>
+<section class="white"><div class="row"><h2>现场设备</h2><small>状态示例</small></div><div class="row devices"><span>入口终端</span><span>出口电脑</span><span>测距头</span></div></section>
+<details><summary>指标说明与桌面安装</summary><p>滑行人次包含未参与游戏的滑行，重复滑行会重复计数。完成率为完成局数除以开局数。领取率按领取的相册数除以出码数，重复下载不增加人数。</p><p>滑行、游戏和设备均为演示数据。仅纪念照计数来自本机服务，切换时段只影响模拟数据。本页不接触照片、二维码或玩家身份。</p><p>上线 HTTPS 后，iPhone 用 Safari 的共享菜单添加到主屏幕，Android 用浏览器的安装菜单。</p></details></div>
+<footer>成都 · 洄游　 /　演示环境</footer></main><script src="/ops/main.js"></script></body></html>
