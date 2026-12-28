@@ -35,6 +35,7 @@ async function sync(){
   const stamp=++latest
   try{
     const res=await fetch('/api/overview/',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+    if(res.status===401){location.reload();return}
     if(!res.ok) throw Error()
     const {created,claimed}=await res.json()
     if(stamp!==latest)return

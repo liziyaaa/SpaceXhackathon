@@ -6,7 +6,7 @@ async function api(path, payload) {
   const options={cache:'no-store'}
   if (payload) {
     options.method='POST'
-    const cookie='slide_csrf_'+location.port+'='
+    const cookie=location.protocol==='https:'?'__Host-sxcsrf=':'slide_csrf_'+location.port+'='
     options.headers={'X-CSRFToken':document.cookie.split('; ').find(c=>c.startsWith(cookie))?.slice(cookie.length)||''}
     options.body=payload instanceof FormData ? payload : new URLSearchParams(payload)
   }
@@ -16,7 +16,15 @@ async function api(path, payload) {
   return data
 }
 async function desk(){
-  await api('desk')
+  const {sampleOnly}=await api('desk')
+  if(sampleOnly){
+    $('request').querySelector('p').textContent='只使用两张示例插画。扫码核对后，本局相册最多保留 24 小时，也可提前删除。'
+    $('consent').nextSibling.textContent='我同意创建本局插画相册'
+    $('skip').textContent='只玩游戏，不取图'
+    $('simulate').textContent='在此设备上打开领取页 ↗'
+    $('qr').alt='玩家扫码领取本局纪念卡'
+    $('issued').querySelector('.tip').textContent='请玩家用手机扫码，核对四位数字后再确认领取。'
+  }
   const round=crypto.randomUUID()
   let timer
   function done(title,text){
@@ -38,11 +46,13 @@ async function desk(){
     $('issue').disabled=true
     $('skip').disabled=true
     try {
-      const form=new FormData()
-      form.set('round',round);form.set('agree','yes')
-      for(const k of ['entry','exit']){
-        const r=await fetch('/sample/'+k+'.jpg')
-        form.append(k,await r.blob(),k+'.jpg')
+      const form=sampleOnly?{round,agree:'yes'}:new FormData()
+      if(!sampleOnly){
+        form.set('round',round);form.set('agree','yes')
+        for(const k of ['entry','exit']){
+          const r=await fetch('/sample/'+k+'.jpg')
+          form.append(k,await r.blob(),k+'.jpg')
+        }
       }
       const result=await api('issue',form)
       $('error').textContent=''
@@ -154,7 +164,7 @@ async function take(){
   $('keep').onclick=()=>{hide('confirmDelete');show('erase')}
   $('really').onclick=async()=>{
     try{
-      await api(route+'/remove',{})
+      await api(route+'/remove',{confirm:'yes'})
       close('本局相册已删除。已下载到设备的照片仍由你保管。')
     }catch(e){if(e.status===410)close(e.message);else error(e)}
   }
