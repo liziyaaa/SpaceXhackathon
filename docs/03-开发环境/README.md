@@ -41,6 +41,7 @@ python3 -m venv .venv
 | 看到什么 | 怎么处理 |
 | --- | --- |
 | Python 版本不对或模块找不到 | Windows 用 `py -0p` 查看可用解释器，创建时可用 `py -3.13`。用同一环境的 `python -m pip check` 检查依赖。Linux 可能需要发行版对应的 venv 包 |
+| 隔离测试提示 `No usable temporary directory` | 检查磁盘空间和临时目录写入权限。Windows 路线 B 已建好虚拟环境时，可在新的 PowerShell 窗口、仓库根目录执行 `$env:TMPDIR=(Resolve-Path .\.venv).Path`，再运行 `.\.venv\Scripts\python.exe tools/check.py`。关闭窗口后设置失效，无需调整系统权限 |
 | 安装包下载失败或长时间停滞 | 确认软件源可达、版本支持和网络证书。在环境中用 `python -m pip install --no-cache-dir --only-binary=:all: --timeout 30 --retries 2 -r server/requirements.txt` 重试。缺少适配包先核对平台和解释器，不要关闭证书检查 |
 | 8786 被占用 | PowerShell 先执行 `$env:SPACEXAI_DEMO_PORT='18787'` 再启动，POSIX 可在启动命令前加 `SPACEXAI_DEMO_PORT=18787`。按终端实际地址访问 |
 | 手机打不开电脑的回环地址 | `127.0.0.1` 指设备自身。用[公开制卡页](https://spacex.laowo.online/card/)试手机。演示服务不要监听公网 |
