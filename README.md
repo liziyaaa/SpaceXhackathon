@@ -47,7 +47,7 @@ flowchart LR
 
 ## 在本机看页面
 
-下列命令默认下载 `main`。**如果你正在审阅尚未合并的交接分支**，把第一行换成 `git clone --branch docs/project-guide https://github.com/liziyaaa/SpaceXhackathon.git`，这样才能一起下载新版文档和检查工具。已有工作副本就从仓库根目录执行最后一行。首次运行需联网安装依赖，推荐 Python 3.13。
+从默认分支 `main` 下载项目、文档和检查工具。已有最新工作副本就从仓库根目录执行最后一行。首次运行需联网安装依赖，推荐 Python 3.13。
 
 ```powershell
 git clone https://github.com/liziyaaa/SpaceXhackathon.git
