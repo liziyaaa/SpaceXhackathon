@@ -1,0 +1,17 @@
+.night-sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;isolation:isolate}
+.studio .night-sky{opacity:.65}
+.night-sky .cloud{position:absolute;left:0;width:200%;height:100%;top:0;background-size:50% 100%;image-rendering:pixelated;animation:west 158s linear infinite;opacity:.82}
+.night-sky .far{background-image:url(/cloud0.png)}
+.night-sky .mid{background-image:url(/cloud1.png);animation-duration:116s;opacity:.65}
+.night-sky .near{background-image:url(/cloud2.png);animation-duration:88s;opacity:.56}
+@keyframes west{to{transform:translate3d(-50%,0,0)}}
+.night-sky .spark{position:absolute;background:#fff7dc;width:2px;height:2px;box-shadow:0 0 6px #dfbaff;animation:glint ease-in-out infinite alternate}
+.night-sky .cross:before,.night-sky .cross:after{content:'';position:absolute;inset:-4px 0;background:#f1ddff;box-shadow:0 0 9px #bb92ff}
+.night-sky .cross:after{inset:0 -3px}
+@keyframes glint{from{opacity:.19}to{opacity:.97}}
+.night-sky .meteor{position:absolute;transform:rotate(-28deg);width:clamp(45px,7vw,120px);height:2px;background:linear-gradient(90deg,#fff,#dac1ff77,transparent);opacity:0;animation:shoot linear infinite}
+.night-sky .meteor:before{content:'';position:absolute;inset:-1px auto -1px 0;width:4px;background:white;box-shadow:0 0 8px #fff3fa}
+@keyframes shoot{0%{opacity:0;translate:0 0}2%{opacity:.95}9%,100%{translate:-27vmin 14.36vmin;opacity:0}}
+.night-sky canvas{display:block;position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:none;image-rendering:pixelated;will-change:transform}
+@media(max-aspect-ratio:1/1){.night-sky .cloud{width:310%;height:94%;opacity:.56}}
+@media(prefers-reduced-motion:reduce){.night-sky .spark,.night-sky .cloud,.night-sky .meteor{animation:none}.night-sky .spark{opacity:.68}}

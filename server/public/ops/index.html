@@ -10,7 +10,8 @@
   <link rel="manifest" href="/ops/app.webmanifest">
   <link rel="icon" href="/ops/icon-192.png">
   <link rel="apple-touch-icon" href="/ops/icon-180.png">
-  <link rel="stylesheet" href="/ops/main.css">
+  <link rel="stylesheet" href="/ops/main.css?v=5">
+  <link rel="stylesheet" href="/sky.css">
 </head>
 <body>
   <main>
@@ -28,39 +29,14 @@
         <div class="funnel">
           <div><b id="created"></b>累计出码</div>
           <div><b id="claimed"></b>累计领取</div>
+          <div><b id="saved"></b>原图下载</div>
           <div><b id="pct"></b>领取率</div>
         </div>
       </section>
-      <div class="row title">
-        <h2>滑行与游戏 <span>模拟数据</span></h2>
-        <div role="group" aria-label="切换模拟数据时段">
-          <button class="range" aria-pressed="true">今日</button><button class="range" aria-pressed="false">昨日</button>
-        </div>
-      </div>
-      <div class="grid">
-        <section class="hero">
-          <h3>有效滑行人次</h3>
-          <div class="big"><strong id="total"></strong> 人次</div>
-          <div class="row graphHead"><span>分时统计</span><span id="point" aria-live="polite"></span></div>
-          <div id="bars" aria-label="各时段滑行人次" role="group"></div>
-          <div class="row axis"><span>09 时</span><span>12 时</span><span>15 时</span><span>18 时</span></div>
-        </section>
-        <section class="kpis">
-          <div><h3>游戏开局</h3><b id="started"></b><small id="expired"></small></div>
-          <div><h3>完成率</h3><b id="rate"></b><small id="completed"></small></div>
-        </section>
-        <section class="modes"><h3>玩法偏好</h3><div id="games"></div></section>
-      </div>
-      <section class="devices row"><h3>设备示例</h3><span>入口终端</span><span>出口终端</span><span>测距头</span></section>
-      <details>
-        <summary>统计口径与桌面安装</summary>
-        <p>领取率为已领取局数除以出码局数，同一局只计一次。滑行人次包含未参与游戏的滑行，重复滑行分别计数。完成率为完成局数除以开局局数。</p>
-        <p>iPhone 可在 Safari 共享菜单中选择「添加到主屏幕」，Android 可通过浏览器菜单安装。</p>
-      </details>
     </div>
     <footer class="row"><a href="/ops/">返回侧台</a></footer>
   </main>
-  <script src="/logout.js"></script>
-  <script src="/ops/main.js"></script>
+  <script src="/sky.js"></script><script src="/logout.js"></script>
+  <script src="/ops/main.js?v=5"></script>
 </body>
 </html>

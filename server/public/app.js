@@ -43,84 +43,6 @@ async function home(){
     finally{$('claim').disabled=false}
   }
 }
-async function admin(){
-  await api('desk')
-  let round='', seen='', timer, polling=false, busy=false
-  function clearCode(){
-    clearInterval(timer)
-    round=''
-    hide('issued');show('request')
-    $('pin').textContent='····'
-    $('qr').removeAttribute('src')
-    $('simulate').removeAttribute('href')
-  }
-  function display(key,result){
-    clearCode()
-    if(!result.seconds)return
-    round=key
-    $('error').textContent=''
-    hide('request');show('issued')
-    $('pin').textContent=result.code
-    $('qr').src='data:image/png;base64,'+result.qr
-    $('simulate').href=result.link
-    const end=Date.now()+result.seconds*1000
-    function tick(){
-      const t=Math.ceil((end-Date.now())/1000)
-      if(t<=0)return clearCode()
-      $('ttl').textContent='二维码还剩 '+t+' 秒'
-    }
-    timer=setInterval(tick,500);tick()
-  }
-  async function poll(){
-    if(polling||busy||document.hidden)return
-    polling=true
-    try{
-      const response=await fetch('/api/screen/?seen='+seen,{cache:'no-store'})
-      if(response.status===401){clearCode();location.reload();return}
-      if(!response.ok)throw Error()
-      const data=await response.json()
-      if(busy)return
-      if(data.round && data.round!==seen){
-        seen=data.round;display(seen,data);sync()
-      }else if(!data.round && round && round===seen)clearCode()
-    }catch{ $('sync').textContent='暂时无法连接服务' }
-    finally{polling=false}
-  }
-  $('dismiss').onclick=clearCode
-  $('issue').onclick=async()=>{
-    busy=true;$('issue').disabled=true
-    try{
-      const key=crypto.randomUUID()
-      display(key,await api('issue',{round:key,agree:'yes'}))
-      sync()
-    }catch(e){error(e)}finally{busy=false;$('issue').disabled=false}
-  }
-  $('cancel').onclick=async()=>{
-    if(!round||!confirm('删除本局相册并停用取图码？'))return
-    busy=true
-    try{
-      await api('cancel',{round})
-      clearCode()
-    }catch(e){error(e)}finally{busy=false}
-  }
-  async function sync(){
-    try{
-      const {created,claimed,saved}=await api('overview')
-      $('created').textContent=created
-      $('claimed').textContent=claimed
-      $('saved').textContent=saved
-      $('pct').textContent=created?(claimed/created*100).toFixed(1)+'%':'—'
-      $('sync').textContent='同步于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})
-    }catch(e){
-      if(e.status===401){location.reload();return}
-      $('sync').textContent='暂时无法连接服务'
-    }
-  }
-  sync();poll();setInterval(poll,2000)
-  document.addEventListener('visibilitychange',poll)
-  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-  setInterval(()=>{if(!document.hidden)sync()},15000)
-}
 async function take(){
   const editor=makeCard()
   if(location.pathname==='/card/'){
@@ -128,8 +50,8 @@ async function take(){
       const link=document.querySelector('header a:last-child')
       link.href='/ops/';link.textContent='运营看板 ↗'
     }
-    show('mine');hide('loading')
     await editor.load([])
+    show('mine');hide('loading')
     return
   }
   const fragment=location.hash.slice(1)
@@ -204,5 +126,4 @@ async function take(){
   await refresh()
 }
 if($('codeForm'))home().catch(error)
-else if($('issue'))admin().catch(error)
-else take().catch(error)
+else take().catch(e=>{hide('loading');error(e)})

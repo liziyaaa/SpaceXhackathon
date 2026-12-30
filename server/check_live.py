@@ -4,6 +4,7 @@ import os
 import secrets
 import sqlite3
 import tempfile
+import time
 import unittest
 import uuid
 from urllib.parse import urlencode
@@ -47,11 +48,12 @@ class Live(unittest.TestCase):
         self.round = str(uuid.uuid4())
         self.route = "/api/album/"+self.round+"/"
 
-    def issue(self):
-        return post(self.admin, "/api/issue/", round=self.round, agree="yes")
-
     def ticket(self):
-        result = self.issue().json()
+        # 模拟升级前仍在有效期内的插画相册。正式站只允许设备出码。
+        with live.transaction() as db:
+            now = int(time.time())
+            self.assertTrue(live.publish(db, self.round, now))
+            result = live.pickup(db, self.round, now=now)
         self.assertTrue(result["qr"].startswith("iVBOR"))
         self.assertTrue(result["link"].startswith("https://"+HOST+"/take/#"))
         self.assertRegex(result["code"], r"^[0-9]{4}$")
@@ -74,7 +76,11 @@ class Live(unittest.TestCase):
             self.assertEqual(guest.get(asset).status_code, 200, asset)
         self.assertIn("管理员口令", guest.get("/ops/").content.decode())
         self.assertEqual(guest.get("/ops/board/").status_code, 302)
-        self.assertIn("生成本局取图码", self.admin.get("/ops/").content.decode())
+        console = self.admin.get("/ops/").content.decode()
+        self.assertIn('id="qr"', console)
+        self.assertNotIn('id="issue"', console)
+        self.assertNotIn('演示', console)
+        self.assertNotIn('累计取图统计', console)
         self.assertEqual(self.admin.get("/ops/board/").status_code, 200)
 
     def test_card(self):
@@ -85,20 +91,17 @@ class Live(unittest.TestCase):
             self.assertIn(b'SlideX', page)
             self.assertIn(b'/card.js', page)
             self.assertIn(b'width="2400" height="1600"', page)
-        for name in ('frame', 'night', 'dusk', 'koi'):
+        for name in ('frame', 'night', 'dusk', 'koi', 'single', 'portrait', 'solo', 'swim', 'cloud0', 'cloud1', 'cloud2'):
             self.assertEqual(guest.get('/'+name+'.png')['Content-Type'], 'image/png')
         self.assertEqual(guest.get('/brand.svg')['Content-Type'], 'image/svg+xml')
-        for asset in ('/admin.css', '/card.js'):
+        for asset in ('/admin.css', '/card.js', '/sky.js', '/sky.css', '/screen.js', '/screen.css', '/layout.js'):
             self.assertEqual(guest.get(asset).status_code, 200)
 
     def test_permissions(self):
         guest = browser()
         self.assertEqual(guest.get("/api/overview/").status_code, 401)
         self.assertEqual(self.admin.get("/api/overview/").status_code, 200)
-        self.assertEqual(guest.get("/api/desk/").status_code, 401)
-        self.assertEqual(post(guest, "/api/issue/", round=self.round, agree="yes").status_code, 401)
-        self.assertEqual(post(guest, "/api/cancel/", round=self.round).status_code, 401)
-        self.assertEqual(self.admin.post("/api/issue/", {"input": "invalid"}).status_code, 415)
+        self.assertEqual(self.admin.post("/api/code/", {"input": "invalid"}).status_code, 415)
         self.assertEqual(self.admin.get("/health/", HTTP_X_FORWARDED_PROTO="http").status_code, 400)
         self.assertEqual(self.admin.get("/health/", HTTP_HOST="untrusted.example").status_code, 400)
         self.assertEqual(self.admin.get("/ops/")["Cache-Control"], "private, no-store")
@@ -109,15 +112,17 @@ class Live(unittest.TestCase):
         self.assertEqual(self.admin.get("/ops/board/").status_code, 302)
         self.assertIn("管理员口令", self.admin.get("/ops/").content.decode())
 
-    def test_issue_validation(self):
-        self.assertEqual(post(self.admin, "/api/issue/", round=self.round, agree="no").status_code, 400)
-        self.assertEqual(post(self.admin, "/api/issue/", round="not-a-uuid", agree="yes").status_code, 400)
+    def test_demo_removed(self):
+        for client in (self.admin, browser()):
+            for url in ('/sample/entry.jpg', '/sample/exit.jpg', '/api/desk/'):
+                self.assertEqual(client.get(url).status_code, 404)
+            self.assertEqual(post(client, '/api/issue/', round=self.round, agree='yes').status_code, 404)
+            self.assertEqual(post(client, '/api/cancel/', round=self.round).status_code, 404)
         self.assertEqual(self.admin.get("/api/overview/").json(), {"created": 0, "claimed": 0, "saved": 0})
 
     def test_scan_then_code(self):
         a, b = browser(), browser()
         ticket, code = self.ticket()
-        self.assertEqual(self.issue().status_code, 409)
         result = post(a, "/api/pair/", ticket=ticket).json()
         self.assertEqual(result["round"], self.round)
         self.assertEqual(result["code"], code)
@@ -142,7 +147,6 @@ class Live(unittest.TestCase):
         self.assertEqual(a.get(self.route).status_code, 410)
         self.assertEqual(b.get(self.route+"exit/").status_code, 410)
         self.assertEqual(post(browser(), "/api/code/", code=code).status_code, 404)
-        self.assertEqual(self.issue().status_code, 409)
 
     def test_qr_expiry_keeps_code(self):
         ticket, code = self.ticket()
@@ -176,13 +180,17 @@ class Live(unittest.TestCase):
         self.assertEqual(post(guest, "/api/code/", code=code).status_code, 200)
         self.assertEqual(post(guest, "/api/code/", code=self.wrong(code)).status_code, 404)
 
-    def test_cancel(self):
+    def test_legacy_album_is_private(self):
         ticket, code = self.ticket()
-        self.assertEqual(post(self.admin, "/api/cancel/", round=self.round).status_code, 200)
+        self.assertEqual(self.admin.get('/api/screen/').json(), {'seconds': 0})
+        self.assertEqual(self.admin.get('/api/screen/'+self.round+'/entry/').status_code, 410)
+        self.assertEqual(self.admin.get(self.route+'exit/').status_code, 410)
+        visitor = browser()
+        self.assertEqual(post(visitor, self.route+'remove/', confirm='yes').status_code, 410)
+        self.assertEqual(post(visitor, '/api/code/', code=code).status_code, 200)
+        self.assertEqual(post(visitor, self.route+'remove/', confirm='yes').status_code, 200)
         self.assertEqual(post(browser(), "/api/pair/", ticket=ticket).status_code, 410)
         self.assertEqual(post(browser(), "/api/code/", code=code).status_code, 404)
-        self.assertEqual(post(self.admin, "/api/cancel/", round=self.round).status_code, 410)
-        self.assertEqual(self.issue().status_code, 409)
 
     def test_login_limit(self):
         for i in range(9):

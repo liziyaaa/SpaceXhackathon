@@ -1,16 +1,17 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SlideX · 洄游纪念卡</title><meta name="theme-color" content="#090820"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/koi.png"></head>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SlideX · 洄游纪念卡</title><meta name="theme-color" content="#090820"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/sky.css"><link rel="icon" href="/koi.png"></head>
 <body class="studio"><header><a href="/"><img width="105" src="/brand.svg" alt="SlideX"></a><a href="/">← 返回首页</a></header>
 <main><p id="loading">正在加载纪念卡…</p>
 <section id="mine" hidden>
-<div id="stage"><canvas width="2400" height="1600" id="card" aria-label="双格纪念卡预览"></canvas>
-<button class="slot" aria-label="添加三楼照片"></button><button class="slot" aria-label="添加二楼照片"></button></div>
-<div class="tools"><h1>洄游纪念卡</h1>
+<div id="stage"><canvas width="2400" height="1600" id="card" aria-label="纪念卡预览"></canvas>
+<button class="slot" aria-label="添加照片"></button><button class="slot" aria-label="添加第二张照片"></button></div>
+<div class="tools"><div class="row"><h1>洄游纪念卡</h1>
+<div class="orientation" role="group" aria-label="纪念卡方向"><button id="wide" aria-pressed="true">横版</button><button id="tall" aria-pressed="false">竖版</button></div></div>
 <div id="album" hidden>取图码 <b id="pin"></b><span id="limit"></span></div>
-<div class="controls"><div class="row"><b>3F</b><input type="file" accept="image/*" hidden><button class="pick">选照片</button><button class="clear" disabled>移除</button></div><label><input aria-label="三楼照片缩放" type="range" min="100" max="350" value="100" disabled><output>100%</output></label></div>
-<div class="controls"><div class="row"><b>2F</b><input type="file" accept="image/*" hidden><button class="pick">选照片</button><button class="clear" disabled>移除</button></div><label><input aria-label="二楼照片缩放" type="range" min="100" max="350" value="100" disabled><output>100%</output></label></div>
+<div class="controls"><div class="row"><b>入口</b><input type="file" accept="image/*" hidden><button class="pick">选照片</button><button class="clear" disabled>移除</button></div><label><input aria-label="照片缩放" type="range" min="100" max="350" value="100" disabled><output>100%</output></label></div>
+<div class="controls"><div class="row"><b>出口</b><input type="file" accept="image/*" hidden><button class="pick">选照片</button><button class="clear" disabled>移除</button></div><label><input aria-label="第二张照片缩放" type="range" min="100" max="350" value="100" disabled><output>100%</output></label></div>
 <button class="primary" id="save" disabled>保存纪念卡 ↓</button>
-<div id="manage" hidden><div class="row"><a id="entrySave" download>3F 原图 ↓</a><a id="exitSave" download>2F 原图 ↓</a><button id="restore">恢复原图</button></div>
+<div id="manage" hidden><div class="row"><a id="entrySave" download>入口原图 ↓</a><a id="exitSave" download>出口原图 ↓</a><button id="restore">恢复原图</button></div>
 <button id="erase">删除本局照片</button><div id="confirmDelete" hidden><p>所有人都将无法再次领取本局照片，确定删除？</p><button id="keep">保留</button><button id="really">确认删除</button></div></div></div></section>
 <section id="gone" hidden><h2>本次取图已结束</h2><p id="why"></p><a href="/">回首页输入取图码 →</a></section>
-<p id="error" role="alert"></p></main><script src="/card.js"></script><script src="/app.js"></script></body></html>
+<p id="error" role="alert"></p></main><script src="/sky.js"></script><script src="/layout.js"></script><script src="/card.js"></script><script src="/app.js"></script></body></html>

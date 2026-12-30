@@ -1,0 +1,72 @@
+;(()=>{
+  const sky=document.createElement('div')
+  sky.className='night-sky';sky.setAttribute('aria-hidden','true')
+  document.body.prepend(sky)
+  function add(cls,x,y,period,delay){
+    const el=document.createElement('i');el.className=cls
+    Object.assign(el.style,{left:x+'%',top:y+'%',animationDuration:period+'s',animationDelay:delay+'s'})
+    sky.append(el)
+  }
+  const stars=[[5,33],[20,15],[34,10],[59,6],[69,31],[92,14],[95,44],[29,51],[12,49],[71,54]]
+  for(let i=0;i<72;i++){
+    const [x,y]=stars[i]||[(i*31.91)%100,(i*19.37)%56]
+    if(x>74&&x<90&&y<30)continue
+    add(i<stars.length?'spark cross':'spark',x,y,1.4+(i*1.23)%2.8,-i*.7)
+  }
+  add('meteor',32,6,12,-.3);add('meteor',95,29,16,4);add('meteor',62,2,19,8);add('meteor',21,24,21,15)
+  for(const layer of ['far','mid','near']){
+    const el=document.createElement('div');el.className='cloud '+layer;sky.append(el)
+  }
+  const fish=new Image(),sprite=document.createElement('canvas'),g=sprite.getContext('2d')
+  sprite.width=420;sprite.height=170;sky.append(sprite)
+  g.scale(2,2);g.imageSmoothingEnabled=false
+  const motion=matchMedia('(prefers-reduced-motion: reduce)'),sin=Math.sin,cos=Math.cos
+  const colors=['#ff9c76','#ffaaee','#bd81ff','#86cfff','#ffe9a5']
+  let id,last=0,t=0,w,h,scale,compact
+  function resize(){
+    w=sky.clientWidth;h=sky.clientHeight;compact=w<h||w<760
+    scale=Math.min(compact?w/420:w/845,h/340,2.8)
+    sprite.style.width=210*scale+'px';sprite.style.height=85*scale+'px'
+    paint()
+  }
+  function paint(){
+    const duration=compact?21:30,phase=t/duration+.274,dir=Math.floor(phase)%2?-1:1
+    const u=phase%1,x=(w+scale*320)*u-scale*95+sin(2*Math.PI*u)*w*.022
+    const edge=compact ? .166 : .087,amp=compact ? .024 : .152
+    const y=h*(edge+amp*(.5+.5*cos(u*Math.PI*2))+.018*sin(t*.91)+.012*sin(t*.46))
+    const slope=h*(-amp*Math.PI*sin(u*Math.PI*2)/duration+.01638*cos(t*.91)+.00552*cos(t*.46))
+    const angle=Math.atan2(slope,(w+scale*320)/duration)*.7+.045*sin(t*2.4)
+    sprite.style.transform=`translate3d(${dir===1?x:w-x}px,${y}px,0) scaleX(${dir}) rotate(${angle}rad) translate(-82%,-50%)`
+    g.clearRect(0,0,210,85)
+    const beat=t*3.45+.46*sin(t*.9)
+    // A travelling wave peaks at the fork of the tail. The head stays nearly still.
+    const tail=8*sin(beat-3.7)
+    for(let j=0;j<5;j++){
+      g.fillStyle=colors[j]
+      for(let i=0;i<68;i++){
+        const z=(i/68+t*.31+j*.173)%1
+        const dy=tail*(1-z)**5+z*(10*sin(beat-6*z+j*.56)+7*sin(12*z-t*1.35+j*.43)+6*sin(i*37+j))
+        g.globalAlpha=(1-z)*(.62+.32*cos(i*5+j+t*3))
+        g.fillRect(150-z*145,42+dy,1.45-z*.65,1.4-z*.6)
+      }
+    }
+    g.globalAlpha=1
+    if(!fish.naturalWidth)return
+    for(let i=0;i<80;i++){
+      const q=1-i/80,dy=8*q*q*sin(beat-3.7*q)+1.6*q*sin(t*1.42)
+      g.drawImage(fish,i,0,1,52,125+i,16+dy,1,52)
+    }
+  }
+  function step(now){
+    if(last)t+=Math.min(60,now-last)/1000
+    last=now;paint();id=requestAnimationFrame(step)
+  }
+  function start(){
+    cancelAnimationFrame(id);last=0
+    if(document.hidden)return
+    resize();if(!motion.matches)id=requestAnimationFrame(step)
+  }
+  fish.onload=start;fish.src='/swim.png'
+  addEventListener('resize',resize);document.addEventListener('visibilitychange',start)
+  motion.addEventListener('change',start);start()
+})()

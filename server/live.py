@@ -1,6 +1,6 @@
 """公网取图服务。反向代理须重设协议和来源头，应用只监听本机。
 
-流程：管理员在 /ops/ 生成一局取图码（四位码 + 90 秒二维码）。玩家扫码即取图，
+流程：双设备上传完成后，/ops/ 自动展示当前局照片和取图码。玩家扫码即取图，
 错过二维码可在首页凭四位码下载，24 小时内有效。不设工作人员确认环节。
 """
 import base64
@@ -125,12 +125,12 @@ def session(request, db):
 
 def access(view):
     @wraps(view)
-    def checked(request):
+    def checked(request, **kwargs):
         with transaction() as db:
             token = session(request, db)
             if not token:
                 return error("登录已失效，请重新登录", 401)
-            return view(request, db, token)
+            return view(request, db, token, **kwargs)
     return checked
 
 
@@ -196,12 +196,6 @@ def boot(request):
     return JsonResponse({"ok": True})
 
 
-@require_GET
-@access
-def desk(request, db, token):
-    return JsonResponse({"ok": True, "sampleOnly": False})
-
-
 def ticket(key, qr_expires):
     return digest(f'pickup:{key}:{qr_expires}')
 
@@ -238,42 +232,34 @@ def pickup(db, key, include_qr=True, now=None):
     return result
 
 
+def photo(db, key, side):
+    picture = db.execute('SELECT data FROM frames WHERE session_id=? AND role=? AND complete=1',
+                         (key, side)).fetchone()
+    if not picture:
+        return error()
+    return HttpResponse(picture['data'], content_type='image/jpeg')
+
+
 @require_GET
 @access
-def screen(request, db, token):
-    latest = db.execute("""SELECT r.id FROM rounds r JOIN display d ON r.id=d.session_id
-                           WHERE r.qr_expires>?""", (int(time.time()),)).fetchone()
+def screen(request, db, token, key=None, side=None):
+    # 每次读图都重新核对当前展示位，不能凭旧局号浏览历史相册。
+    latest = db.execute("""SELECT r.id,r.qr_expires FROM rounds r JOIN display d ON r.id=d.session_id
+                           WHERE d.slot=1 AND r.qr_expires>?""", (time.time(),)).fetchone()
+    if side:
+        if not latest or latest['id'] != key:
+            return error()
+        return photo(db, key, side)
     if not latest:
         return JsonResponse({'seconds': 0})
     key = latest['id']
     if request.GET.get('seen') == key:
         return JsonResponse({'round': key})
-    return JsonResponse({'round': key, **pickup(db, key)})
-
-
-@require_POST
-@access
-def issue(request, db, token):
-    key = request.POST.get("round", "")
-    if (set(request.POST) != {"round", "agree"} or request.POST.get("agree") != "yes"
-            or not re.fullmatch(UUID, key)):
-        return error("请核对场次和领取意愿", 400)
-    if db.execute("SELECT 1 FROM used WHERE id=?", (digest(key),)).fetchone():
-        return error("这一局已受理，不能重复创建", 409)
-    now = int(time.time())
-    if not publish(db, key, now):
-        return error('取图码已用完', 503)
-    return JsonResponse(pickup(db, key, now=now))
-
-
-@require_POST
-@access
-def cancel(request, db, token):
-    key = request.POST.get("round", "")
-    if not db.execute("DELETE FROM rounds WHERE id=?", (key,)).rowcount:
-        return error()
-    db.execute("DELETE FROM grants WHERE round_id=?", (key,))
-    return JsonResponse({"ok": True})
+    result = pickup(db, key)
+    remaining = int((latest['qr_expires'] - time.time()) * 1000)
+    if remaining <= 0:
+        return JsonResponse({'seconds': 0})
+    return JsonResponse({'round': key, **result, 'remainingMs': remaining, 'seconds': (remaining+999)//1000})
 
 
 def grant(db, row):
@@ -336,13 +322,12 @@ def album(request, key, side=None):
             db.execute("DELETE FROM grants WHERE round_id=?", (key,))
             return cookie(JsonResponse({"ok": True}), "claim-"+key, "", 0)
         if paired:
-            picture = db.execute('SELECT data FROM frames WHERE session_id=? AND role=? AND complete=1',
-                                 (key, side)).fetchone()
-            if not picture:
-                return error()
-            response = HttpResponse(picture['data'], content_type='image/jpeg')
+            response = photo(db, key, side)
+            if response.status_code != 200:
+                return response
         else:
-            response = sample(request, side)
+            # 兼容升级前已发出的插画相册，按原有效期及游客授权提供。
+            response = HttpResponse((BASE/'sample'/(side+'.jpg')).read_bytes(), content_type='image/jpeg')
         if request.GET.get("download") == "1":
             response["Content-Disposition"] = f'attachment; filename="SlideX-{side}.jpg"'
             if not row["saved"]:
@@ -355,11 +340,6 @@ def album(request, key, side=None):
 @access
 def overview(request, db, token):
     return JsonResponse(dict(db.execute("SELECT created,claimed,saved FROM stats WHERE id=1").fetchone()))
-
-
-@require_GET
-def sample(request, side):
-    return HttpResponse((BASE/"sample"/(side+".jpg")).read_bytes(), content_type="image/jpeg")
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -375,14 +355,13 @@ urlpatterns = [
     re_path(rf'^api/device/v1/(?P<key>{UUID})/(?P<action>start|arm|consent|cancel|status)/$', device),
     re_path(rf'^api/device/v1/(?P<key>{UUID})/(?P<action>parts)/(?P<index>[0-9]{{1,2}})/$', device),
     path('api/screen/', screen),
+    re_path(rf'^api/screen/(?P<key>{UUID})/(?P<side>entry|exit)/$', screen),
     path("", home), path("ops/", portal), path("ops/board/", board),
     path("health/", health), path("take/", page, {"name": "take.html"}),
     path("card/", page, {"name": "take.html"}),
     path("ops/offline.html", page, {"name": "ops/offline.html"}),
     re_path(r"^(?P<name>(?:ops/)?[a-z0-9-]+\.(?:js|css|webmanifest|png|svg))$", page),
-    re_path(r"^sample/(?P<side>entry|exit)\.jpg$", sample),
-    path("api/start/", boot), path("api/desk/", desk), path("api/overview/", overview),
-    path("api/issue/", issue), path("api/cancel/", cancel),
+    path("api/start/", boot), path("api/overview/", overview),
     path("api/pair/", pair), path("api/code/", claim),
     re_path(r"^api/album/(?P<key>[a-f0-9-]{36})/(?:(?P<side>entry|exit|remove)/)?$", album),
 ]
