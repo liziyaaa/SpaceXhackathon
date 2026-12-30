@@ -50,9 +50,8 @@ dialog p,#gone p{color:#d8cfec;line-height:1.8}
 .orientation [aria-pressed=true]{background:#ddcbff;color:#23153e;font-weight:600}
 .single .pick{flex:1}
 canvas{display:block;width:100%;height:auto}
-.slot{position:absolute;top:16.25%;left:4%;width:45%;height:50.625%;display:grid;align-content:center;justify-items:center;gap:5px;font-size:clamp(12px,1.3vw,17px);color:#615281}
-.slot+.slot{left:51%}
-.slot:not(.filled){background:#f5f2ff}
+.slot{position:absolute;display:grid;align-content:center;justify-items:center;gap:5px;font-size:clamp(12px,1.3vw,17px);color:#615281}
+.slot:not(.filled){background:#f4f2ff}
 .slot:not(.filled):hover{background:#ebe5ff}
 .slot:not(.filled):before{content:'+';font:300 clamp(24px,3vw,44px)/1 system-ui}
 .slot:not(.filled):after{content:'添加照片'}

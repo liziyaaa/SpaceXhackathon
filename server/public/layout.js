@@ -1,9 +1,9 @@
 // Photo rectangles are in export pixels. The editor and the display use identical crops.
 const layouts={
-  frame:[[96,260,1080,810],[1224,260,1080,810]],
-  single:[[96,260,2208,864]],
-  portrait:[[64,208,1472,912],[64,1152,1472,912]],
-  solo:[[64,208,1472,1856]]
+  frame:[[200,280,1180,1350],[1420,280,1180,1350]],
+  single:[[200,280,2400,1350]],
+  portrait:[[160,240,1840,1220],[160,1500,1840,1220]],
+  solo:[[160,240,1840,2480]]
 }
 const templates=new Map()
 async function decodeImage(src){

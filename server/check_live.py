@@ -1,5 +1,6 @@
 """与 test_demo 分进程运行，始终在临时目录使用随机测试凭据。"""
 import hashlib
+import io
 import os
 import secrets
 import sqlite3
@@ -10,6 +11,7 @@ import uuid
 from urllib.parse import urlencode
 
 from django.test import Client
+from PIL import Image, ImageChops
 
 TMP = tempfile.TemporaryDirectory()
 HOST = "slide.example.test"
@@ -90,12 +92,31 @@ class Live(unittest.TestCase):
             page = guest.get(url).content
             self.assertIn(b'SlideX', page)
             self.assertIn(b'/card.js', page)
-            self.assertIn(b'width="2400" height="1600"', page)
+            self.assertIn(b'width="2800" height="2100"', page)
         for name in ('frame', 'night', 'dusk', 'koi', 'single', 'portrait', 'solo', 'swim', 'cloud0', 'cloud1', 'cloud2'):
             self.assertEqual(guest.get('/'+name+'.png')['Content-Type'], 'image/png')
         self.assertEqual(guest.get('/brand.svg')['Content-Type'], 'image/svg+xml')
         for asset in ('/admin.css', '/card.js', '/sky.js', '/sky.css', '/screen.js', '/screen.css', '/layout.js'):
             self.assertEqual(guest.get(asset).status_code, 200)
+
+    def test_city_templates(self):
+        guest = browser()
+
+        def template(name):
+            return Image.open(io.BytesIO(guest.get('/'+name+'.png').content)).convert('RGB')
+
+        for single, pair, size, slot, divider in (
+            ('single', 'frame', (2800, 2100), (200, 280, 2600, 1630), (1380, 280, 1420, 1630)),
+            ('solo', 'portrait', (2160, 3440), (160, 240, 2000, 2720), (160, 1460, 2000, 1500)),
+        ):
+            with self.subTest(name=pair):
+                base, dual = template(single), template(pair)
+                self.assertEqual(base.size, size)
+                self.assertEqual(dual.size, size)
+                area = (slot[2] - slot[0]) * (slot[3] - slot[1])
+                self.assertEqual(base.crop(slot).getcolors(), [(area, (244, 242, 255))])
+                base.paste('black', divider)
+                self.assertIsNone(ImageChops.difference(base, dual).getbbox())
 
     def test_permissions(self):
         guest = browser()
