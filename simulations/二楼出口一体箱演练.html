@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SlideX · 二楼一体箱演练</title>
+<style>
+:root{--paper:#f7f6ef;--ink:#163c37;--green:#146459;--muted:#47615d;--edge:#c9d4cc;--lime:#d7fa79;--orange:#ff7542;--line:#42665d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.62 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+main{max-width:1280px;margin:auto;width:92%;padding-bottom:35px}
+a{color:inherit;text-underline-offset:4px}
+header,.row,.status,.actions,.rail{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.between,.status{justify-content:space-between}
+header{padding:19px 0;border-bottom:1px solid var(--edge);font-weight:bold}
+header a{font-size:14px}
+.brand{display:flex;align-items:center;gap:10px;letter-spacing:1px}
+.sub{font-size:14px;color:var(--muted)}
+.mono{font:600 14px/1.5 Consolas,monospace;letter-spacing:.05em;font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}
+.hero{margin:25px 0 18px}
+.hero p{margin-top:6px}
+h1{font-size:clamp(28px,3.05vw,43px);line-height:1.28;letter-spacing:-.035em}
+h2{font-size:23px;line-height:1.4}
+.tag{display:inline-block;font-size:13px;color:#923e21;background:#ffeadc;padding:4px 12px;border-radius:30px}
+.board{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr);align-items:start;gap:28px}
+figure{margin:0}
+.plate{background:#123631;border-radius:15px;overflow:hidden;color:#eff8e9}
+.status{padding:16px 23px 0;font-size:14px}
+#link{color:var(--lime);font-weight:bold}
+#link.off{color:#ffc39f}
+svg{max-width:100%;display:block}
+.plate svg{width:100%;height:auto}
+.plate svg text{font-size:18px;fill:#f1f6ec;font-weight:600}
+.wire{stroke:#bbd6c9;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.chute{fill:#365e59;stroke:#123631;stroke-width:2}
+#boxled{stroke:#587c71}
+.lit #boxled{stroke:var(--lime);filter:url(#glow)}
+.pulse,.lift,.scan{display:none}
+.playing .pulse,.playing .lift,.armed .scan{display:block}
+.playing .rest{display:none}
+.gridLabel{font-size:13px!important;letter-spacing:.9px;fill:#9dc7ba!important}
+#stopFlag{display:none}
+.halt #stopFlag{display:block}
+.rail{gap:0;margin:0 21px;padding:15px 0 17px;border-top:1px solid #456a60;justify-content:space-between;font-size:13px}
+.rail div{min-width:18%;padding-right:5px}
+.rail span{display:block;color:#b8d1c7}
+.rail b{font-size:15px}
+.rail b.active{color:var(--lime)}
+figcaption{font-size:13px;color:var(--muted);margin:9px 0}
+aside{padding-top:2px}
+.eyebrow{font-size:13px;color:var(--green);font-weight:bold}
+#stage{margin:6px 0}
+#note{min-height:72px;color:var(--muted)}
+.screen{padding:16px 18px 14px;border:1px solid var(--edge);background:#ecf0e6;border-radius:10px;margin:12px 0 16px}
+.screen p{font-size:13px;color:var(--muted)}
+#screen{display:block;font-size:21px;margin:5px 0 2px}
+.screen.win{background:#e0f5b7;border-color:#b6d393}
+button{cursor:pointer;border:1px solid #bbc9c0;border-radius:8px;font:600 14px/1.5 inherit;font-family:inherit;font-weight:bold;font-size:14px;background:transparent;color:var(--ink);min-height:42px;padding:9px 13px}
+button:hover:not(:disabled){background:#dfe9db}
+button:focus-visible,a:focus-visible{outline:3px solid #f26d38;outline-offset:3px}
+button:disabled{opacity:.41;cursor:default}
+#advance{background:var(--green);color:white;border-color:var(--green);padding:12px 17px;flex:auto;font-size:16px}
+#advance:hover:not(:disabled){background:#0d4d43}
+#stop{color:#9e311b;background:#ffe6d6;border-color:#f2aa89}
+#stop:hover:not(:disabled){background:#ffd4ba}
+.actions{gap:8px}
+.aux{padding:15px 0 0;margin-top:16px;border-top:1px solid var(--edge)}
+.aux p{margin:0 0 10px;font-weight:600;font-size:13px;color:var(--muted)}
+.aux button{padding:7px 11px;font-weight:500}
+.aux button[aria-pressed=true]{background:#dfeec8}
+.counts{font-size:13px;margin-top:16px;display:flex;flex-wrap:wrap;gap:5px 17px;color:var(--muted)}
+.counts b{font-family:Consolas,monospace;color:var(--ink);font-size:18px}
+#log{list-style:none;padding:0;margin:12px 0 22px}
+#log li{display:grid;grid-template-columns:45px minmax(110px,17%) 1fr;gap:12px;padding:11px 0;border-top:1px solid var(--edge);font-size:14px}
+.trace{border-top:1px solid var(--edge);margin-top:19px;padding-top:19px}
+#log li:first-child{color:var(--green);font-weight:bold}
+#log li span:first-child{color:var(--muted)}
+footer{font-size:13px;color:var(--muted)}
+@media(max-width:1010px){.board{grid-template-columns:1fr;gap:16px}#note{min-height:0}.plate svg{max-width:740px;margin:auto}.hero{margin-top:18px}.hero p{font-size:14px}}
+@media(max-width:570px){body{font-size:14px}header{font-size:13px;padding:13px 0}header a{font-size:13px}.rail{margin:0 12px;font-size:12px;gap:0;padding:11px 0 13px}.rail b{font-size:13px}.status{font-size:12px;padding:12px 13px 0}.mono{font-size:12px}.plate svg text{font-size:23px}.plate .gridLabel{font-size:15px!important}.actions button{font-size:13px;min-height:44px}#log li{grid-template-columns:24px 1fr;gap:4px 12px}#log li span:last-child{grid-column:2}.hero{gap:8px}figcaption{font-size:12px}#advance{font-size:15px}h2{font-size:21px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg width="34" height="30" viewBox="0 0 37 33" aria-hidden="true"><path d="M6 3v6c0 10 11 15 21 15h7" stroke="#ff6d39" fill="none" stroke-width="9"/><circle cx="23" cy="8" r="6" fill="#163c37"/></svg>SlideX　/　2F 回廊</div><a href="../hardware/exit/README.md">一体箱试装指南 ↗</a></header>
+<div class="row hero between"><div><h1>二楼出口一体箱</h1><p class="sub">滑出时亮灯揭晓，离槽站稳后再由工作人员按键送上彩带和声音。</p></div><span class="tag">离线推演 · 无真实设备连接</span></div>
+<div class="board">
+<figure>
+<div class="plate" id="plate">
+<div class="status"><span class="mono">XIAO ESP32-S3　/　01</span><span id="link">模拟 BLE 已连接</span></div>
+<svg viewBox="0 0 730 427" role="img" aria-label="执行箱结构示意。左侧可调超声波朝滑槽，前侧彩带窗、灯环和喇叭面向回看区，顶部为停止、演出和复位按钮。">
+<defs>
+<pattern id="dots" width="23" height="23" patternUnits="userSpaceOnUse"><circle r="1.05" cx="2" cy="2" fill="#3b5a52"/></pattern>
+<pattern id="mesh" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.8" fill="#112b2a"/></pattern>
+<linearGradient id="silver" x1="0" x2="1" y1="0" y2=".6"><stop stop-color="#d3e1db"/><stop offset=".47" stop-color="#759c92"/><stop offset=".56" stop-color="#f5fff6"/><stop offset="1" stop-color="#82a89c"/></linearGradient>
+<linearGradient id="glass" x1="0" x2=".3" y1="0" y2="1"><stop stop-color="#2b6e67"/><stop offset="1" stop-color="#142f2e"/></linearGradient>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<g id="probe"><ellipse cx="0" cy="0" rx="12" ry="17" fill="url(#silver)" stroke="#22453f" stroke-width="1.2"/><ellipse cx="-2" rx="8" ry="12" fill="#2b4e4d"/><ellipse cx="-3" rx="7" ry="10" fill="url(#mesh)"/></g>
+</defs>
+<rect x="10" y="16" width="710" height="398" fill="url(#dots)"/>
+<path d="M147 293L482 276 601 355 259 377Z" fill="#0b2924"/>
+<path d="M163 89L476 89 562 144 249 144Z" fill="#f2f1e6" stroke="#a9bdb3" stroke-linejoin="round"/>
+<path d="M163 89L249 144V352L163 296Z" fill="#9bb8b0" stroke="#8bad9f"/>
+<rect x="249" y="144" width="313" height="208" rx="3" fill="#d7e4d8" stroke="#78978b"/>
+<path d="M169 119L242 165M169 268L242 315" stroke="#75968c" stroke-width="1.5"/>
+<rect x="269" y="350" width="40" height="9" rx="3" fill="#84a99a"/><rect x="499" y="350" width="40" height="9" rx="3" fill="#84a99a"/>
+<g transform="translate(248 111)"><ellipse rx="31" ry="13" fill="#efb42f"/><ellipse rx="23" ry="10" fill="#9e331b" cy="-4"/><rect x="-23" y="-15" width="46" height="11" fill="#a53922"/><ellipse rx="23" ry="10" cy="-15" fill="#fe623b" stroke="#bc3924"/><path d="M-11 -15H11" stroke="#ffe1cf" stroke-width="4"/></g>
+<g transform="translate(402 112)"><ellipse rx="22" ry="10" fill="#235e52"/><ellipse cy="-5" rx="22" ry="10" fill="#b6de64" stroke="#295d51"/><path d="M-6 -9L7 -4 -6 0Z" fill="#154a42"/></g>
+<g transform="translate(466 112)"><ellipse rx="16" ry="8" fill="#345853"/><ellipse cy="-4" rx="16" ry="8" fill="#89aaa1" stroke="#315c52"/></g>
+<g transform="matrix(1 .64 0 1 170 169)"><rect width="70" height="64" rx="7" fill="#345854" stroke="#173a36" stroke-width="2"/><rect x="4" y="5" width="62" height="54" rx="5" fill="#1c7680"/><use href="#probe" x="18" y="32"/><use href="#probe" x="51" y="32"/></g>
+<g class="scan" fill="none" stroke="#d6fc7d" stroke-width="3" stroke-linecap="round"><path d="M143 185Q120 196 139 223M129 171Q92 195 122 234M112 159Q62 191 104 248"/></g>
+<rect x="269" y="161" width="167" height="170" rx="12" fill="#5c8980"/>
+<rect x="275" y="167" width="155" height="158" rx="9" fill="url(#glass)"/>
+<g stroke-width="7" stroke-linecap="round" fill="none">
+<g class="rest"><path d="M293 273Q306 257 314 270T331 265" stroke="#ffc19d"/><path d="M324 276Q344 264 348 272T377 271" stroke="#d2f778"/><path d="M370 275Q378 264 384 272T410 268" stroke="#f88358"/></g>
+<g class="lift"><path d="M300 273C273 234 314 229 293 189M364 275Q377 255 354 238T360 184" stroke="#ffc19d"/><path d="M327 274C351 241 304 230 333 194M385 274C366 254 408 216 382 204" stroke="#d2f778"/><path d="M346 275Q319 245 349 209M407 274C429 231 386 231 409 183" stroke="#f88358"/></g></g>
+<path d="M283 282H422" stroke="#b2c9bf" stroke-width="4" stroke-dasharray="2 3"/>
+<g transform="translate(351 303)" fill="#f6b736"><path id="vane" d="M0 0Q-24 -11 -5 -16 Q6 -16 0 0Z"/><use href="#vane" transform="rotate(120)"/><use href="#vane" transform="rotate(240)"/><circle r="4" fill="#fde77a"/></g>
+<path d="M279 205V177Q279 172 285 172H341M420 245V273" stroke="#99c9c3" stroke-width="2" fill="none"/>
+<circle cx="495" cy="207" r="38" fill="#153f38"/><circle id="boxled" cx="495" cy="207" r="29" fill="none" stroke-dasharray="6.8 2.31" stroke-width="9"/>
+<circle cx="495" cy="207" r="9" fill="#c3dbcf"/>
+<circle cx="495" cy="288" r="37" fill="#92b0a7" stroke="#51766c" stroke-width="2"/><circle cx="495" cy="288" r="32" fill="url(#mesh)"/>
+<g class="pulse" stroke="#d7fa79" stroke-width="3" fill="none" stroke-linecap="round"><path d="M540 277Q549 289 540 299M548 269Q565 288 548 308"/></g>
+<g fill="#729288"><circle cx="260" cy="156" r="3"/><circle cx="551" cy="156" r="3"/><circle cx="260" cy="340" r="3"/><circle cx="551" cy="340" r="3"/></g>
+<g class="wire"><path d="M247 77V45H105"/><path d="M402 92V46H356M466 94V46H537"/><path d="M164 248L108 293H27"/><path d="M536 207H588L617 179H696"/><path d="M563 289H692"/><path d="M357 333V372L320 398H166"/><path d="M536 333L589 388H704" stroke-dasharray="4 4"/></g>
+<text x="105" y="36">硬件停止</text><text x="334" y="36">演出</text><text x="498" y="36">复位</text>
+<text x="26" y="282">测距头</text><text x="26" y="321" class="gridLabel">面向敞开段</text>
+<text x="615" y="168">灯环</text><text x="590" y="278">扬声器</text>
+<text x="155" y="387">彩带窗与风扇</text><text x="588" y="378" class="gridLabel">面向回看区</text>
+<g id="stopFlag"><rect x="284" y="211" width="138" height="50" rx="5" fill="#9f341f"/><text x="353" y="243" text-anchor="middle">效果断电</text></g>
+</svg>
+<div class="rail"><div><span>测距</span><b id="range">待命</b></div><div><span>灯环</span><b id="led">关闭</b></div><div><span>扬声器</span><b id="audio">静音</b></div><div><span>风扇</span><b id="fan">关闭</b></div></div></div>
+<figcaption>结构与朝向示意，未按比例绘制。喇叭、灯光、风扇和探头全部留在箱内，电脑与相机在箱外。</figcaption>
+</figure>
+<aside>
+<div class="row between"><span class="eyebrow" id="round">等待开局</span><span class="mono" id="state">IDLE</span></div>
+<div aria-live="polite"><h2 id="stage">入口准备发送结果</h2><p id="note"></p></div>
+<div class="screen" id="display"><div class="row between"><span class="eyebrow">二楼回看屏</span><span class="sub">电脑 · USB 相机</span></div><strong id="screen"></strong><p id="photo"></p></div>
+<div class="actions"><button id="advance"></button><button id="stop">模拟停止</button></div>
+<div class="aux"><p>试一下故障和例外</p>
+<div class="actions"><button id="repeat">模拟经过 × 3</button><button id="lost">断开蓝牙</button><button id="expiry">模拟超时</button><button id="camera" aria-pressed="false">模拟授权拍摄</button><button id="miss">模拟漏拍</button><button id="reboot">模拟重启</button></div></div>
+<div class="counts"><span>电脑完成 <b id="total">0</b></span><span>亮灯 <b id="lights">0</b></span><span>演出 <b id="shows">0</b></span></div>
+</aside>
+</div>
+<section class="trace">
+<div class="row between"><h2>最近事件</h2><span class="sub">手动推进时间 · 演练数据不上传</span></div>
+<ol id="log" aria-live="polite"></ol></section>
+<footer>固定用例为玩家出石头、设备出剪刀。模拟授权仅改变选帧状态，不会请求摄像头权限。停止状态在浏览器允许本地存储时跨刷新保留，计数限于本页。</footer>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const steps={
+ IDLE:['准备本局','等待三楼出拳','模拟游戏结果已锁定。准备时只传本局编号、剩余时间和预设编号。'],
+ READY:['确认放行','结果已到，保持安静','测区清空，执行箱已回 READY。此时路过的人不会触发反馈。工作人员确认本局玩家后再放行。'],
+ ARMED:['模拟玩家滑出','等待新的遮挡','执行箱独立测距。按钮模拟已经过筛选的有效到达，未模拟原始超声波回波。'],
+ DETECTED:['电脑接收并结算','箱内已锁定本局','灯环已亮，执行箱发出 ARRIVED。此处刻意停一步，便于模拟电脑尚未收到事件时蓝牙断开。'],
+ SETTLED:['已站稳，按演出键','结果揭晓，等待离槽','电脑已记录本局并返回确认。工作人员看见玩家离槽站稳后，才可在箱上按一次演出键。'],
+ PLAYING:['短时演出结束','现场许可已确认','模拟一次箱内提示音和短时风扇动作。实机必须自动限时关断，此处用按钮代替时间流逝。'],
+ CLEAR:['确认清场并复位','本局等待清场','音效、风扇和灯均已关闭。复位后才接下一局，旧触发一律忽略。'],
+ EXPIRED:['现场清场复位','本局超时','过期内容已作废，不补播，不接收迟到事件。'],
+ FAULT:['现场核对并复位','连接失效，效果关闭','之前的场次已封存。蓝牙恢复后先核对两端记录，现场复位后从新局开始。'],
+ STOPPED:['解除停止并现场复位','已停止，效果电源切断','模拟硬件停止已锁定。重启或蓝牙恢复均不会自动复位，须先确认现场安全。']
+};
+let phase='IDLE',connected=true,session=0,count=0,flashes=0,shows=0,permission=false,missed=false,seq=0;
+const key='sxai-exit-box:halt-v1';
+try{ if(localStorage.getItem(key)==='on') phase='STOPPED' }catch{}
+function record(source,message){
+ const li=document.createElement('li');
+ for(const value of [String(++seq).padStart(2,'0'),source,message]){
+  const span=document.createElement('span'); span.textContent=value; li.append(span);
+ }
+ const list=byId('log'); list.prepend(li); if(list.children.length>6)list.lastElementChild.remove();
+}
+function go(next,src,message){
+ phase=next;record(src,message);render();
+}
+function hit(){
+ if(phase!=='ARMED')return false;
+ flashes++;go('DETECTED','执行箱','本局先锁定再亮灯。ARRIVED 待电脑接收，后续遮挡已锁定。');return true;
+}
+function clearRound(){
+ permission=false;missed=false;
+ try{localStorage.removeItem(key)}catch{}
+ go('IDLE','现场复位','清除本局，不恢复历史动作。下一局重新选择是否拍摄。');
+}
+function advance(){
+ if(!connected)return;
+ switch(phase){
+ case 'IDLE': session++;go('READY','入口与电脑','S'+session+' 的结果已在二楼缓存。箱内测区清空，已回 READY。');break;
+ case 'READY':go('ARMED','现场放行','接受本局新的遮挡。'+(permission?'开启模拟短时缓存。':'相机关闭。'));break;
+ case 'ARMED':hit();break;
+ case 'DETECTED':count++;go('SETTLED','电脑','已按唯一局号完成记录并回 COMMITTED。'+(missed?'漏拍，保留文字战报。':'未启动风扇。'));break;
+ case 'SETTLED':shows++;go('PLAYING','现场演出键','确认站稳后按下本地按键。短音和彩带各一次。');break;
+ case 'PLAYING':go('CLEAR','执行箱','演出时限已到，所有输出关闭。');break;
+ default:clearRound();
+ }
+}
+function render(){
+ const playing=phase==='PLAYING',led=playing||['DETECTED','SETTLED'].includes(phase);
+ const settled=['SETTLED','PLAYING','CLEAR'].includes(phase), stopped=phase==='STOPPED';
+ const fault=['FAULT','EXPIRED','STOPPED'].includes(phase);
+ const idle=phase==='IDLE', armed=phase==='ARMED', detection=phase==='DETECTED';
+ const write=(id,value)=>byId(id).textContent=value;
+ const [next,title,desc]=steps[phase];
+ write('round',idle?'等待开局':session?'本局 S'+String(session).padStart(3,'0'):'等待复位');
+ write('state',phase);write('stage',title);write('note',desc);
+ write('advance',connected?next:'请先模拟恢复连接');
+ byId('advance').disabled=!connected;
+ byId('plate').classList.toggle('lit',led);
+ byId('plate').classList.toggle('playing',playing);
+ byId('plate').classList.toggle('armed',armed);
+ byId('plate').classList.toggle('halt',stopped);
+ write('link',connected?'模拟 BLE 已连接':'模拟 BLE 已断开');byId('link').classList.toggle('off',!connected);
+ write('lost',connected?'断开蓝牙':'恢复蓝牙');byId('stop').disabled=stopped;
+ write('screen',settled?'你赢了！石头胜剪刀':fault?'本局已结束':idle?'等一位玩家':'等待玩家滑出');
+ byId('display').classList.toggle('win',settled);
+ write('photo',fault?'缓存已清空':!permission?'仅游戏 · 相机关闭':missed?'漏拍 · 仅文字战报':settled?'本局候选帧 · 仅供私下预览':armed||detection?'模拟缓存中 · 无真实画面':'模拟已授权 · 等待放行');
+ for(const [id,v,on] of [['range',armed?'测距中':fault?'停用':idle?'待命':phase==='READY'?'已清空':'已锁定',armed],['led',led?'渐亮':'关闭',led],['audio',playing?'短音一次':'静音',playing],['fan',playing?'限时运行':'关闭',playing]]){
+  write(id,v);byId(id).classList.toggle('active',on)
+ }
+ byId('camera').disabled=!idle;byId('camera').setAttribute('aria-pressed',String(permission));
+ write('camera',permission?'模拟拍摄已选':'模拟授权拍摄');
+ byId('miss').disabled=!(permission&&(armed||detection)&&!missed);
+ byId('expiry').disabled=!(phase==='READY'||armed||detection);
+ write('repeat',armed?'连续到达 × 3':'模拟经过 × 3');
+ write('total',count);write('lights',flashes);write('shows',shows);
+}
+byId('advance').onclick=advance;
+byId('repeat').onclick=()=>{
+ let accepted=0;
+ for(let i=0;i<3;i++){if(hit())accepted++}
+ record('干扰测试','触发 3 次，接受 '+accepted+' 次，忽略 '+(3-accepted)+' 次。');
+};
+byId('stop').onclick=()=>{
+ try{localStorage.setItem(key,'on')}catch{}
+ go('STOPPED','硬件停止','立即关断，等待现场解除和复位。');
+};
+byId('lost').onclick=()=>{
+ connected=!connected;
+ if(!connected&&phase!=='STOPPED')go('FAULT','连接中断',phase==='DETECTED'?'本地已亮灯，电脑尚未记账。标记待核，不自动补演。':'关闭输出，丢弃本局后续动作。');
+ else go(phase,'蓝牙',connected?'重连仅同步状态，禁止自动恢复动作。':'停止锁定保持。');
+};
+byId('reboot').onclick=()=>go(phase==='STOPPED'?'STOPPED':'FAULT','设备重启','模拟重启并重新检查状态。旧动作不恢复。');
+byId('expiry').onclick=()=>go('EXPIRED','模拟超时','忽略当前局之后的到达和回执。');
+byId('camera').onclick=()=>{permission=!permission;missed=false;record('模拟选择',permission?'仅本局模拟授权拍摄。':'仅参加游戏。');render()};
+byId('miss').onclick=()=>{missed=true;record('USB 相机','缺少可用画面，游戏仍可正常结算。');render()};
+record('桌面推演',phase==='STOPPED'?'上次停止仍然有效。':'空闲状态下可选择模拟授权拍摄。默认关闭。');render();
+</script>
+</body>
+</html>
