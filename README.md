@@ -1,6 +1,6 @@
 ![SlideX 像素锦鲤与成都夜景](assets/slidex.png)
 
-# SlideX · 出口见
+# SlideX
 
 **三楼出拳，二楼揭晓。** 成都「洄游」黑客松 · Seeed Studio 硬件方向
 
