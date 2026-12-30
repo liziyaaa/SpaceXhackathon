@@ -16,5 +16,12 @@
 .night-sky .ripples{top:auto;bottom:0;width:100%;opacity:.74;will-change:auto}
 .night-sky .ripples[hidden]{display:none}
 .studio .ripples{filter:brightness(.64)}
+.night-sky .towers{position:absolute;inset:0}
+.night-sky .towers canvas{animation:breathe ease-in-out infinite;will-change:auto}
+.studio .towers{filter:brightness(.64)}
+@keyframes breathe{
+  0%,100%{filter:brightness(.64) drop-shadow(0 0 0 transparent)}
+  50%{filter:brightness(1.72) drop-shadow(0 0 4px var(--halo))}
+}
 @media(max-aspect-ratio:1/1){.night-sky .cloud{width:310%;height:94%;opacity:.56}}
 @media(prefers-reduced-motion:reduce){.night-sky .spark,.night-sky .cloud,.night-sky .meteor{animation:none}.night-sky .spark{opacity:.68}}
