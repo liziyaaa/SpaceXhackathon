@@ -27,44 +27,63 @@ async function home(){
 }
 async function admin(){
   await api('desk')
-  const round=crypto.randomUUID()
-  let timer
-  function done(title,text){
+  let round='', seen='', timer, polling=false, busy=false
+  function clearCode(){
     clearInterval(timer)
-    hide('issued');hide('request');show('finish')
-    $('summary').textContent=title
-    $('explain').textContent=text
+    round=''
+    hide('issued');show('request')
+    $('pin').textContent='····'
     $('qr').removeAttribute('src')
     $('simulate').removeAttribute('href')
-    $('error').textContent=''
   }
-  $('next').onclick=()=>location.reload()
-  $('consent').onchange=()=>{$('issue').disabled=!$('consent').checked}
-  $('issue').onclick=async()=>{
-    if(!$('consent').checked)return
-    $('issue').disabled=true
+  function display(key,result){
+    clearCode()
+    if(!result.seconds)return
+    round=key
+    $('error').textContent=''
+    hide('request');show('issued')
+    $('pin').textContent=result.code
+    $('qr').src='data:image/png;base64,'+result.qr
+    $('simulate').href=result.link
+    const end=Date.now()+result.seconds*1000
+    function tick(){
+      const t=Math.ceil((end-Date.now())/1000)
+      if(t<=0)return clearCode()
+      $('ttl').textContent='二维码还剩 '+t+' 秒'
+    }
+    timer=setInterval(tick,500);tick()
+  }
+  async function poll(){
+    if(polling||busy||document.hidden)return
+    polling=true
     try{
-      const result=await api('issue',{round,agree:'yes'})
-      $('error').textContent=''
-      hide('request');show('issued')
-      $('pin').textContent=result.code
-      $('qr').src='data:image/png;base64,'+result.qr
-      $('simulate').href=result.link
-      $('qrSeconds').textContent=result.seconds
-      const end=Date.now()+result.seconds*1000
-      const tick=()=>{
-        const t=Math.ceil((end-Date.now())/1000)
-        $('ttl').textContent=t>0?'二维码还剩 '+t+' 秒':'二维码已失效'
-      }
-      tick();timer=setInterval(tick,500)
+      const response=await fetch('/api/screen/?seen='+seen,{cache:'no-store'})
+      if(response.status===401){clearCode();location.reload();return}
+      if(!response.ok)throw Error()
+      const data=await response.json()
+      if(busy)return
+      if(data.round && data.round!==seen){
+        seen=data.round;display(seen,data);sync()
+      }else if(!data.round && round && round===seen)clearCode()
+    }catch{ $('sync').textContent='暂时无法连接服务' }
+    finally{polling=false}
+  }
+  $('dismiss').onclick=clearCode
+  $('issue').onclick=async()=>{
+    busy=true;$('issue').disabled=true
+    try{
+      const key=crypto.randomUUID()
+      display(key,await api('issue',{round:key,agree:'yes'}))
       sync()
-    }catch(e){error(e);$('issue').disabled=false}
+    }catch(e){error(e)}finally{busy=false;$('issue').disabled=false}
   }
   $('cancel').onclick=async()=>{
+    if(!round||!confirm('删除本局相册并停用取图码？'))return
+    busy=true
     try{
       await api('cancel',{round})
-      done('本局已取消','取图码和二维码都已清除。')
-    }catch(e){error(e)}
+      clearCode()
+    }catch(e){error(e)}finally{busy=false}
   }
   async function sync(){
     try{
@@ -79,7 +98,9 @@ async function admin(){
       $('sync').textContent='暂时无法连接服务'
     }
   }
-  sync()
+  sync();poll();setInterval(poll,2000)
+  document.addEventListener('visibilitychange',poll)
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
   setInterval(()=>{if(!document.hidden)sync()},15000)
 }
 async function take(){
@@ -148,11 +169,13 @@ async function take(){
         g.fillStyle=color||'#fff';g.font='bold '+size+'px "Microsoft YaHei", sans-serif';g.fillText(text,x,y)
       }
       label('出口见。',65,112,66);label('3F  →  2F     /     成都 · 洄游',881,102,34,'#ddff82')
-      g.drawImage($('entry'),64,170,640,640);g.drawImage($('exit'),736,170,640,640)
-      label('3F    出拳时',64,878,36);label('2F    滑出时',736,878,36)
-      label('赢了这局，没管住表情。',64,1030,72,'#ddff82')
-      label('你出剪刀，我出布。',66,1122,44)
-      label('划拳    /    玩家获胜',985,1121,36)
+      for(const [img,x] of [[$('entry'),64],[$('exit'),736]]){
+        const side=Math.min(img.naturalWidth,img.naturalHeight)
+        g.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,x,170,640,640)
+      }
+      label('3F    入口',64,878,36);label('2F    出口',736,878,36)
+      label('从三楼出发，在二楼相见。',64,1030,72,'#ddff82')
+      label('成都 · 洄游    /    滑梯纪念卡',66,1122,44)
       c.toBlob(blob=>{
         if(!blob)return error(new Error('生成失败，请分别下载'))
         const a=document.createElement('a')

@@ -1,4 +1,4 @@
-"""公网插画服务。反向代理须重设协议和来源头，应用只监听本机。
+"""公网取图服务。反向代理须重设协议和来源头，应用只监听本机。
 
 流程：管理员在 /ops/ 生成一局取图码（四位码 + 90 秒二维码）。玩家扫码即取图，
 错过二维码可在首页凭四位码下载，24 小时内有效。不设工作人员确认环节。
@@ -19,6 +19,7 @@ from functools import wraps
 from pathlib import Path
 
 import qrcode
+import devices
 from django.conf import settings
 from django.core.wsgi import get_wsgi_application
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
@@ -57,7 +58,8 @@ CREATE TABLE IF NOT EXISTS grants (round_id TEXT, proof TEXT, expires INTEGER,
 CREATE TABLE IF NOT EXISTS used (id TEXT PRIMARY KEY, expires INTEGER);
 CREATE TABLE IF NOT EXISTS stats (id INTEGER PRIMARY KEY, created INTEGER, claimed INTEGER, saved INTEGER);
 INSERT OR IGNORE INTO stats VALUES (1,0,0,0);
-"""
+CREATE TABLE IF NOT EXISTS held_codes(code TEXT PRIMARY KEY, expires INTEGER);
+""" + devices.SCHEMA
 
 
 @contextmanager
@@ -66,9 +68,11 @@ def transaction():
     db.row_factory = sqlite3.Row
     try:
         with db:
+            db.execute('PRAGMA foreign_keys=ON')
+            db.execute('PRAGMA secure_delete=ON')
             db.execute("BEGIN IMMEDIATE")
             now = int(time.time())
-            for table in ("sessions", "failures", "rounds", "grants", "used"):
+            for table in ("sessions", "failures", "rounds", "grants", "used", "captures", "held_codes"):
                 db.execute(f"DELETE FROM {table} WHERE expires <= ?", (now,))
             db.execute("DELETE FROM grants WHERE round_id NOT IN (SELECT id FROM rounds)")
             yield db
@@ -88,7 +92,8 @@ def guard(handler):
     def check(request):
         if request.get_host() != HOST or not request.is_secure():
             return HttpResponse(status=400)
-        if request.method == "POST" and request.content_type != "application/x-www-form-urlencoded":
+        if (request.method == "POST" and not request.path.startswith('/api/device/v1/')
+                and request.content_type != "application/x-www-form-urlencoded"):
             return error("仅接收表单，不接收文件", 415)
         response = handler(request)
         response["Cache-Control"] = "private, no-store"
@@ -194,7 +199,56 @@ def boot(request):
 @require_GET
 @access
 def desk(request, db, token):
-    return JsonResponse({"ok": True, "sampleOnly": True})
+    return JsonResponse({"ok": True, "sampleOnly": False})
+
+
+def ticket(key, qr_expires):
+    return digest(f'pickup:{key}:{qr_expires}')
+
+
+def publish(db, key, now=None):
+    if now is None:
+        now = int(time.time())
+    occupied = {row[0] for row in db.execute('SELECT code FROM rounds UNION SELECT code FROM held_codes')}
+    if len(occupied) >= 10000:
+        return None
+    code = secrets.choice([f'{i:04d}' for i in range(10000) if f'{i:04d}' not in occupied])
+    db.execute('INSERT INTO rounds(id,ticket,qr_expires,code,expires) VALUES(?,?,?,?,?)',
+               (key, digest(ticket(key, now+QR_LIFE)), now+QR_LIFE, code, now+ROUND_LIFE))
+    # Deleted albums must not direct a returning player to a different visitor's pictures.
+    db.execute('INSERT INTO held_codes VALUES(?,?)', (code, now+ROUND_LIFE))
+    db.execute('INSERT OR REPLACE INTO used VALUES(?,?)', (digest(key), now+ROUND_LIFE))
+    db.execute('UPDATE stats SET created=created+1')
+    return now+ROUND_LIFE
+
+
+def pickup(db, key, include_qr=True, now=None):
+    if now is None:
+        now = int(time.time())
+    row = db.execute('SELECT code,qr_expires FROM rounds WHERE id=?', (key,)).fetchone()
+    seconds = row['qr_expires'] - now if row else 0
+    if seconds <= 0:
+        return {'seconds': 0}
+    link = f"https://{HOST}/take/#{ticket(key, row['qr_expires'])}"
+    result = {'link': link, 'code': row['code'], 'seconds': seconds, 'life': ROUND_LIFE}
+    if include_qr:
+        image = io.BytesIO()
+        qrcode.make(link, box_size=8, border=4).save(image, format='PNG')
+        result['qr'] = base64.b64encode(image.getvalue()).decode()
+    return result
+
+
+@require_GET
+@access
+def screen(request, db, token):
+    latest = db.execute("""SELECT r.id FROM rounds r JOIN display d ON r.id=d.session_id
+                           WHERE r.qr_expires>?""", (int(time.time()),)).fetchone()
+    if not latest:
+        return JsonResponse({'seconds': 0})
+    key = latest['id']
+    if request.GET.get('seen') == key:
+        return JsonResponse({'round': key})
+    return JsonResponse({'round': key, **pickup(db, key)})
 
 
 @require_POST
@@ -207,19 +261,9 @@ def issue(request, db, token):
     if db.execute("SELECT 1 FROM used WHERE id=?", (digest(key),)).fetchone():
         return error("这一局已受理，不能重复创建", 409)
     now = int(time.time())
-    raw = secrets.token_urlsafe(32)
-    link = f"https://{HOST}/take/#{raw}"
-    image = io.BytesIO()
-    qrcode.make(link, box_size=8, border=4).save(image, format="PNG")
-    code = f"{secrets.randbelow(10000):04d}"
-    while db.execute("SELECT 1 FROM rounds WHERE code=?", (code,)).fetchone():
-        code = f"{secrets.randbelow(10000):04d}"
-    db.execute("INSERT INTO rounds(id,ticket,qr_expires,code,expires) VALUES(?,?,?,?,?)",
-               (key, digest(raw), now+QR_LIFE, code, now+ROUND_LIFE))
-    db.execute("INSERT INTO used VALUES(?,?)", (digest(key), now+ROUND_LIFE))
-    db.execute("UPDATE stats SET created=created+1")
-    return JsonResponse({"link": link, "qr": base64.b64encode(image.getvalue()).decode(),
-                         "seconds": QR_LIFE, "code": code, "life": ROUND_LIFE})
+    if not publish(db, key, now):
+        return error('取图码已用完', 503)
+    return JsonResponse(pickup(db, key, now=now))
 
 
 @require_POST
@@ -284,13 +328,21 @@ def album(request, key, side=None):
             return error()
         if not db.execute("SELECT 1 FROM grants WHERE round_id=? AND proof=?", (key, proof)).fetchone():
             return error("这台设备没有本局的领取权限，请重新扫码或输入取图码")
+        paired = bool(db.execute('SELECT 1 FROM captures WHERE id=?', (key,)).fetchone())
         if not side:
-            return JsonResponse({"ready": True, "code": row["code"], "seconds": max(0, row["expires"]-int(time.time()))})
+            return JsonResponse({"ready": True, "paired": paired, "code": row["code"], "seconds": max(0, row["expires"]-int(time.time()))})
         if side == "remove":
             db.execute("DELETE FROM rounds WHERE id=?", (key,))
             db.execute("DELETE FROM grants WHERE round_id=?", (key,))
             return cookie(JsonResponse({"ok": True}), "claim-"+key, "", 0)
-        response = sample(request, side)
+        if paired:
+            picture = db.execute('SELECT data FROM frames WHERE session_id=? AND role=? AND complete=1',
+                                 (key, side)).fetchone()
+            if not picture:
+                return error()
+            response = HttpResponse(picture['data'], content_type='image/jpeg')
+        else:
+            response = sample(request, side)
         if request.GET.get("download") == "1":
             response["Content-Disposition"] = f'attachment; filename="slide-{side}.jpg"'
             if not row["saved"]:
@@ -317,7 +369,12 @@ def health(request):
     return JsonResponse({"ok": True})
 
 
+device = devices.endpoint(transaction, digest, publish, pickup)
 urlpatterns = [
+    path('api/device/v1/pending/', device, {'action': 'pending'}),
+    re_path(rf'^api/device/v1/(?P<key>{UUID})/(?P<action>start|arm|consent|cancel|status)/$', device),
+    re_path(rf'^api/device/v1/(?P<key>{UUID})/(?P<action>parts)/(?P<index>[0-9]{{1,2}})/$', device),
+    path('api/screen/', screen),
     path("", home), path("ops/", portal), path("ops/board/", board),
     path("health/", health), path("take/", page, {"name": "take.html"}),
     path("ops/offline.html", page, {"name": "ops/offline.html"}),
