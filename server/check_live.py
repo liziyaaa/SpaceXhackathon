@@ -77,6 +77,20 @@ class Live(unittest.TestCase):
         self.assertIn("生成本局取图码", self.admin.get("/ops/").content.decode())
         self.assertEqual(self.admin.get("/ops/board/").status_code, 200)
 
+    def test_card(self):
+        guest = browser()
+        self.assertIn(b'/card/', guest.get('/').content)
+        for url in ('/card/', '/take/'):
+            page = guest.get(url).content
+            self.assertIn(b'SlideX', page)
+            self.assertIn(b'/card.js', page)
+            self.assertIn(b'width="2400" height="1600"', page)
+        for name in ('frame', 'night', 'dusk', 'koi'):
+            self.assertEqual(guest.get('/'+name+'.png')['Content-Type'], 'image/png')
+        self.assertEqual(guest.get('/brand.svg')['Content-Type'], 'image/svg+xml')
+        for asset in ('/admin.css', '/card.js'):
+            self.assertEqual(guest.get(asset).status_code, 200)
+
     def test_permissions(self):
         guest = browser()
         self.assertEqual(guest.get("/api/overview/").status_code, 401)

@@ -1,28 +1,53 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>出口见 · 管理员侧台</title><meta name="theme-color" content="#123e38"><link rel="stylesheet" href="/style.css"></head>
-<body><main class="desk"><header><strong><i></i>出口见</strong><a href="/ops/board/">运营看板 ↗</a></header>
-<div class="kicker">管理员入口　·　二楼侧台</div>
-<h1>本局取图码</h1>
-<p>入口和出口上传完成后自动显示本局取图码。请只向本局游客展示，90 秒后自动隐藏。四位码自出码起 24 小时内有效。</p>
-<div class="split">
-<section class="panel" aria-live="polite">
-<div id="request"><span class="label">等待两台设备上传</span><h2>照片齐了就会出码</h2>
-<p>无设备时，可单独用内置插画测试领取流程。</p>
-<button id="issue">生成本局取图码（仅演示插画）</button></div>
-<div id="issued" hidden><div class="row"><b>本局四位取图码</b><b id="ttl"></b></div>
-<div class="code" id="pin">····</div>
-<img id="qr" alt="玩家扫码领取本局纪念卡">
-<a target="_blank" rel="noopener" id="simulate">在本机新窗口模拟扫码 ↗</a>
-<p class="tip">二维码 <span id="qrSeconds">90</span> 秒内有效。四位码 24 小时内可在首页输入下载。</p>
-<button id="dismiss" class="ghost">收起，保留取图码</button>
-<button id="cancel" class="ghost">取消并清除本局</button></div>
-<p id="error" role="alert"></p></section>
-<section class="panel"><span class="label">取图统计</span><h2>服务累计</h2>
-<div class="row"><span>已出码</span><b id="created">—</b></div>
-<div class="row"><span>已领取</span><b id="claimed">—</b></div>
-<div class="row"><span>已下载</span><b id="saved">—</b></div>
-<div class="row"><span>领取率</span><b id="pct">—</b></div>
-<p class="tip" id="sync">正在同步…</p>
-<p class="tip">滑行、开局、胜负和设备状态仍是模拟数据，见运营看板。</p></section>
-</div>
-<footer>仅管理员可见，请勿投屏到公共屏幕。玩家取图入口在网站首页。</footer>
-</main><script src="/logout.js"></script><script src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100e27">
+  <title>SlideX · 二楼侧台</title>
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="icon" href="/ops/icon-192.png">
+  <link rel="apple-touch-icon" href="/ops/icon-180.png">
+  <link rel="manifest" href="/ops/app.webmanifest">
+</head>
+<body class="console">
+  <main>
+    <header>
+      <img class="brand" src="/brand.svg" width="148" height="28" alt="SlideX">
+      <a href="/ops/board/">运营看板 ↗</a>
+    </header>
+    <div class="panels">
+      <section class="panel pickup">
+        <div id="request">
+          <h1>二楼侧台</h1>
+          <p class="waiting" role="status">等待两张照片上传</p>
+          <button id="issue">生成本局取图码（演示）</button>
+        </div>
+        <div id="issued" hidden>
+          <div class="row"><h2>本局取图码</h2><span id="ttl"></span></div>
+          <div id="pin" aria-live="polite">····</div>
+          <img id="qr" alt="扫码领取本局纪念卡" width="248" height="248">
+          <a id="simulate" target="_blank" rel="noopener">打开领取页 ↗</a>
+          <p>扫码 <span id="qrSeconds">90</span> 秒 · 凭码领取 24 小时</p>
+          <button id="dismiss">收起并保留取图码</button>
+          <button id="cancel" class="ghost">删除本局</button>
+        </div>
+        <p id="error" role="alert"></p>
+      </section>
+      <section class="panel summary">
+        <h2>累计取图统计</h2>
+        <dl>
+          <div><dt>已出码</dt><dd id="created">—</dd></div>
+          <div><dt>已领取</dt><dd id="claimed">—</dd></div>
+          <div><dt>已下载</dt><dd id="saved">—</dd></div>
+          <div><dt>领取率</dt><dd id="pct">—</dd></div>
+        </dl>
+        <p id="sync" role="status">正在同步…</p>
+      </section>
+    </div>
+    <footer><a href="/">取图首页</a></footer>
+  </main>
+  <script src="/logout.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -27,33 +27,50 @@ function paint(i){
     }
   })
   el('bars').children[d.rides.indexOf(high)].click()
-  el('games').innerHTML=d.games.map((n,k)=>'<div class="game"><span>'+['划拳','嘴硬挑战','捣蛋机'][k]+'</span><div class="track"><div style="background:'+['#277c67','#ff8b59','#a4b971'][k]+';width:'+n/sum(d.games)*100+'%"></div></div><b>'+n+' 局</b></div>').join('')
+  el('games').replaceChildren(...d.games.map((n,k)=>{
+    const game=document.createElement('div')
+    game.className='game'
+    const label=document.createElement('span'),count=document.createElement('b')
+    label.textContent=['划拳','嘴硬挑战','捣蛋机'][k]
+    count.textContent=n+' 局'
+    const track=document.createElement('div'), fill=document.createElement('div')
+    track.className='track'
+    fill.style.width=n/sum(d.games)*100+'%'
+    track.append(fill);game.append(label,track,count)
+    return game
+  }))
 }
 document.querySelectorAll('.range').forEach((b,i)=>b.onclick=()=>paint(i))
 let latest=0
 async function sync(){
   const stamp=++latest
+  el('refresh').setAttribute('aria-busy','true')
   try{
-    const res=await fetch('/api/overview/',{cache:'no-store',signal:AbortSignal.timeout(6000)})
-    if(res.status===401){location.reload();return}
+    const res=await fetch('/api/overview/',{cache:'no-store',signal:AbortSignal.timeout?.(6000)})
+    if(stamp!==latest)return
+    if(res.status===401){el('content').hidden=true;location.replace('/ops/');return}
     if(!res.ok) throw Error()
     const {created,claimed}=await res.json()
     if(stamp!==latest)return
     el('created').textContent=created
     el('claimed').textContent=claimed
     el('pct').textContent=created?(claimed/created*100).toFixed(1)+'%':'—'
-    el('sync').textContent='取图统计同步于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})+'　·　其余为模拟数据'
+    el('sync').textContent='更新于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})
     el('content').hidden=false;el('status').hidden=true
   }catch{
     if(stamp!==latest)return
     el('sync').textContent='无法连接服务'
     el('content').hidden=true;el('status').hidden=false
+  }finally{
+    if(stamp===latest)el('refresh').setAttribute('aria-busy','false')
   }
 }
 paint(current);sync()
 el('refresh').onclick=sync
 window.addEventListener('online',sync)
 window.addEventListener('offline',sync)
+window.addEventListener('pagehide',()=>{++latest;el('content').hidden=true})
+window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 setInterval(()=>{if(!document.hidden)sync()},15000)
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/ops/sw.js',{scope:'/ops/'})

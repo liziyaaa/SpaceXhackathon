@@ -171,7 +171,7 @@ def page(request, name):
     file = BASE/"public"/name
     if not file.is_file():
         return HttpResponse(status=404)
-    kind = {".webmanifest": "application/manifest+json", ".js": "text/javascript",
+    kind = {".webmanifest": "application/manifest+json", ".js": "text/javascript", ".svg": "image/svg+xml",
             ".html": "text/html; charset=utf-8"}.get(file.suffix) or mimetypes.guess_type(name)[0]
     return HttpResponse(file.read_bytes(), content_type=kind)
 
@@ -344,7 +344,7 @@ def album(request, key, side=None):
         else:
             response = sample(request, side)
         if request.GET.get("download") == "1":
-            response["Content-Disposition"] = f'attachment; filename="slide-{side}.jpg"'
+            response["Content-Disposition"] = f'attachment; filename="SlideX-{side}.jpg"'
             if not row["saved"]:
                 db.execute("UPDATE rounds SET saved=1 WHERE id=?", (key,))
                 db.execute("UPDATE stats SET saved=saved+1")
@@ -377,8 +377,9 @@ urlpatterns = [
     path('api/screen/', screen),
     path("", home), path("ops/", portal), path("ops/board/", board),
     path("health/", health), path("take/", page, {"name": "take.html"}),
+    path("card/", page, {"name": "take.html"}),
     path("ops/offline.html", page, {"name": "ops/offline.html"}),
-    re_path(r"^(?P<name>(?:ops/)?[a-z0-9-]+\.(?:js|css|webmanifest|png))$", page),
+    re_path(r"^(?P<name>(?:ops/)?[a-z0-9-]+\.(?:js|css|webmanifest|png|svg))$", page),
     re_path(r"^sample/(?P<side>entry|exit)\.jpg$", sample),
     path("api/start/", boot), path("api/desk/", desk), path("api/overview/", overview),
     path("api/issue/", issue), path("api/cancel/", cancel),

@@ -16,13 +16,31 @@ async function api(path, payload) {
   return data
 }
 async function home(){
+  const code=$('code'), boxes=[...document.querySelectorAll('.digits span')]
+  function paint(){
+    code.value=code.value.normalize('NFKC').replace(/[^0-9]/g,'').slice(0,4)
+    boxes.forEach((box,i)=>{
+      box.textContent=code.value[i]||''
+      box.classList.toggle('cursor',i===Math.min(code.selectionStart,3))
+    })
+  }
+  code.oninput=()=>{paint();$('error').textContent=''}
+  code.onfocus=code.onkeyup=paint
+  code.onclick=()=>{code.setSelectionRange(code.value.length,code.value.length);paint()}
+  window.addEventListener('pageshow',paint)
+  $('about').onclick=()=>$('story').showModal()
+  $('story').onclick=e=>{if(e.target===$('story'))$('story').close()}
   $('codeForm').onsubmit=async e=>{
     e.preventDefault()
+    if(code.value.length!==4){error(new Error('请输入四位取图码'));code.focus();return}
+    $('claim').disabled=true
     $('error').textContent=''
     try{
-      const result=await api('code',{code:$('code').value.trim()})
+      const result=await api('code',{code:code.value})
+      code.value='';paint()
       location.href='/take/#open='+result.round
-    }catch(e){error(e)}
+    }catch(e){error(e);code.focus();code.select()}
+    finally{$('claim').disabled=false}
   }
 }
 async function admin(){
@@ -104,85 +122,73 @@ async function admin(){
   setInterval(()=>{if(!document.hidden)sync()},15000)
 }
 async function take(){
+  const editor=makeCard()
+  if(location.pathname==='/card/'){
+    if(location.protocol==='http:'){
+      const link=document.querySelector('header a:last-child')
+      link.href='/ops/';link.textContent='运营看板 ↗'
+    }
+    show('mine');hide('loading')
+    await editor.load([])
+    return
+  }
   const fragment=location.hash.slice(1)
   const returning=/^open=[0-9a-f-]{36}$/.test(fragment)
   const ticket=returning?'':fragment
   if(ticket)history.replaceState(null,'',location.pathname)
-  let round, timer, ready=false
+  let round, timer, ready=false, closed=false, refreshing=false
   function close(message){
+    closed=true
     clearTimeout(timer)
-    hide('mine');show('gone')
+    editor.dispose()
+    hide('loading');hide('mine');show('gone')
     $('why').textContent=message
-    for(const k of ['entry','exit']){$(k).removeAttribute('src');$(k+'Save').removeAttribute('href')}
-    sessionStorage.removeItem('album')
+    for(const k of ['entry','exit'])$(k+'Save').removeAttribute('href')
+    $('pin').textContent=''
     $('error').textContent=''
   }
-  await api('start')
   if(ticket){
-    sessionStorage.removeItem('album')
     try{
+      await api('start')
       const result=await api('pair',{ticket})
       round=result.round
-      sessionStorage.setItem('album',JSON.stringify(result))
+      history.replaceState(null,'',location.pathname+'#open='+round)
     }catch(e){return close(e.message)}
   }else if(returning){
     round=fragment.slice(5)
   }else{
-    const saved=JSON.parse(sessionStorage.getItem('album')||'null')
-    if(!saved)return close('请扫描出口屏幕上的二维码，或回到首页输入四位取图码。')
-    round=saved.round
+    return close('请扫码或在首页输入四位取图码。')
   }
+  if(!ticket)await api('start')
   const route='album/'+round
+  editor.check=async()=>{
+    try{await api(route);return !closed}
+    catch(e){if(e.status===410)close(e.message);else error(e);return false}
+  }
   async function refresh(){
+    if(closed||refreshing)return
+    refreshing=true
     clearTimeout(timer)
     try{
       const state=await api(route)
-      $('error').textContent=''
+      if(closed)return
       if(!ready){
-        ready=true
-        // 回访只保留场次引用，仍需本浏览器的 HttpOnly 凭据。
-        history.replaceState(null,'',location.pathname+'#open='+round)
-        show('mine')
+        $('error').textContent=''
+        const urls=['entry','exit'].map(k=>'/api/'+route+'/'+k+'/')
+        await editor.load(urls)
+        if(closed)return
+        ready=true;hide('loading');show('mine');show('album');show('manage')
         for(const k of ['entry','exit']){
-          $(k).src='/api/'+route+'/'+k+'/'
-          $(k+'Save').href=$(k).src+'?download=1'
+          $(k+'Save').href='/api/'+route+'/'+k+'/?download=1'
         }
       }
       $('pin').textContent=state.code
-      $('limit').textContent='请在 '+new Date(Date.now()+state.seconds*1000).toLocaleString('zh-CN',{hour12:false})+' 前保存。'
+      $('limit').textContent=new Date(Date.now()+state.seconds*1000).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+' 到期'
       timer=setTimeout(refresh,Math.min(30000,(state.seconds+1)*1000))
     }catch(e){
       if(e.status===410)return close(e.message)
       error(e);timer=setTimeout(refresh,2500)
-    }
-  }
-  $('save').onclick=async()=>{
-    try{
-      const state=await api(route)
-      if(!state.ready) return
-      await Promise.all(['entry','exit'].map(k=>$(k).decode()))
-      const c=document.createElement('canvas')
-      c.width=1440;c.height=1190
-      const g=c.getContext('2d')
-      g.fillStyle='#123e38';g.fillRect(0,0,c.width,c.height)
-      function label(text,x,y,size,color){
-        g.fillStyle=color||'#fff';g.font='bold '+size+'px "Microsoft YaHei", sans-serif';g.fillText(text,x,y)
-      }
-      label('出口见。',65,112,66);label('3F  →  2F     /     成都 · 洄游',881,102,34,'#ddff82')
-      for(const [img,x] of [[$('entry'),64],[$('exit'),736]]){
-        const side=Math.min(img.naturalWidth,img.naturalHeight)
-        g.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,x,170,640,640)
-      }
-      label('3F    入口',64,878,36);label('2F    出口',736,878,36)
-      label('从三楼出发，在二楼相见。',64,1030,72,'#ddff82')
-      label('成都 · 洄游    /    滑梯纪念卡',66,1122,44)
-      c.toBlob(blob=>{
-        if(!blob)return error(new Error('生成失败，请分别下载'))
-        const a=document.createElement('a')
-        a.href=URL.createObjectURL(blob);a.download='出口见-双格纪念卡.jpg';a.click()
-        setTimeout(()=>URL.revokeObjectURL(a.href),10000)
-      },'image/jpeg',.94)
-    }catch(e){if(e.status===410)close(e.message);else error(e)}
+    }finally{refreshing=false}
   }
   $('erase').onclick=()=>{hide('erase');show('confirmDelete')}
   $('keep').onclick=()=>{hide('confirmDelete');show('erase')}
@@ -193,7 +199,8 @@ async function take(){
     }catch(e){if(e.status===410)close(e.message);else error(e)}
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('gone').hidden)refresh()})
-  window.addEventListener('pageshow',e=>{if(e.persisted && $('gone').hidden)refresh()})
+  window.addEventListener('pagehide',()=>hide('mine'))
+  window.addEventListener('pageshow',e=>{if(e.persisted && !closed)location.reload()})
   await refresh()
 }
 if($('codeForm'))home().catch(error)

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 63 12" shape-rendering="crispEdges">
+ <defs>
+  <linearGradient id="a" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e1dcff"/></linearGradient>
+  <linearGradient id="b" x2="0" y2="1"><stop stop-color="#ffd9e8"/><stop offset=".45" stop-color="#eeb3ff"/><stop offset="1" stop-color="#a491ff"/></linearGradient>
+ </defs>
+ <g fill="url(#a)" fill-rule="evenodd">
+  <path d="M2 0H12V3H3V5H11V6H12V10H11V11H10V12H0V9H9V7H1V6H0V2H1V1H2Z"/>
+  <path d="M14 0H17V10H19V12H15V11H14Z M21 0H24V3H21Z M21 4H24V12H21Z"/>
+  <path d="M34 0H37V12H28V11H27V10H26V5H27V4H28V3H34Z M29 5V10H34V5Z"/>
+  <path d="M41 3H48V4H49V5H50V9H42V10H49V12H41V11H40V10H39V5H40V4H41Z M42 5V7H47V5Z"/>
+ </g>
+ <path fill="url(#b)" d="M51 0H55V2H56V4H58V2H59V0H63V2H62V4H60V5H59V7H60V8H62V10H63V12H59V10H58V8H56V10H55V12H51V10H52V8H54V7H55V5H54V4H52V2H51Z"/>
+</svg>

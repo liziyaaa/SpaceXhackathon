@@ -1,12 +1,16 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>出口见 · 我的照片</title><link rel="stylesheet" href="/style.css"></head>
-<body><main class="mobile"><header><strong><i></i>出口见</strong><span>我的纪念照</span></header>
-<section id="mine" hidden><div class="kicker">3F → 2F　 /　成都 · 洄游</div><h1>我的滑梯纪念照</h1>
-<p class="tip">本局四位取图码，24 小时内可在网站首页输入后再次下载：</p><div class="code" id="pin">····</div>
-<div class="pair"><figure><img alt="出拳时" id="entry"><a class="download" id="entrySave" download>下载入口照 ↓</a></figure><figure><img alt="滑出时" id="exit"><a class="download" id="exitSave" download>下载出口照 ↓</a></figure></div>
-<button id="save">保存双格纪念卡</button><p class="tip" id="limit"></p>
-<p class="tip">删除后所有设备都无法再次下载，已保存到相册的副本不受影响。</p>
-<button class="ghost" id="erase">立即删除本局照片</button>
-<div id="confirmDelete" hidden><p>确认删除本局相册并取消访问权限？</p><div class="row"><button class="danger" id="really">确认删除</button><button id="keep" class="ghost">保留</button></div></div></section>
-<section id="gone" hidden><h2>本次取图已结束</h2><p id="why"></p><a class="download" href="/">回到首页输入取图码</a></section>
-<p id="error" role="alert"></p>
-<footer>出口见　·　成都 · 洄游</footer></main><script src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SlideX · 洄游纪念卡</title><meta name="theme-color" content="#090820"><link rel="stylesheet" href="/style.css"><link rel="icon" href="/koi.png"></head>
+<body class="studio"><header><a href="/"><img width="105" src="/brand.svg" alt="SlideX"></a><a href="/">← 返回首页</a></header>
+<main><p id="loading">正在加载纪念卡…</p>
+<section id="mine" hidden>
+<div id="stage"><canvas width="2400" height="1600" id="card" aria-label="双格纪念卡预览"></canvas>
+<button class="slot" aria-label="添加三楼照片"></button><button class="slot" aria-label="添加二楼照片"></button></div>
+<div class="tools"><h1>洄游纪念卡</h1>
+<div id="album" hidden>取图码 <b id="pin"></b><span id="limit"></span></div>
+<div class="controls"><div class="row"><b>3F</b><input type="file" accept="image/*" hidden><button class="pick">选照片</button><button class="clear" disabled>移除</button></div><label><input aria-label="三楼照片缩放" type="range" min="100" max="350" value="100" disabled><output>100%</output></label></div>
+<div class="controls"><div class="row"><b>2F</b><input type="file" accept="image/*" hidden><button class="pick">选照片</button><button class="clear" disabled>移除</button></div><label><input aria-label="二楼照片缩放" type="range" min="100" max="350" value="100" disabled><output>100%</output></label></div>
+<button class="primary" id="save" disabled>保存纪念卡 ↓</button>
+<div id="manage" hidden><div class="row"><a id="entrySave" download>3F 原图 ↓</a><a id="exitSave" download>2F 原图 ↓</a><button id="restore">恢复原图</button></div>
+<button id="erase">删除本局照片</button><div id="confirmDelete" hidden><p>所有人都将无法再次领取本局照片，确定删除？</p><button id="keep">保留</button><button id="really">确认删除</button></div></div></div></section>
+<section id="gone" hidden><h2>本次取图已结束</h2><p id="why"></p><a href="/">回首页输入取图码 →</a></section>
+<p id="error" role="alert"></p></main><script src="/card.js"></script><script src="/app.js"></script></body></html>

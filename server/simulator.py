@@ -1,4 +1,4 @@
-"""出口见双端模拟器。运行 py server/simulator.py，照片只在本局内存中暂存。"""
+"""SlideX 双端模拟器。运行 py server/simulator.py，照片只在本局内存中暂存。"""
 
 import base64
 import io
@@ -169,7 +169,7 @@ def display(widget, image, placeholder=''):
 class Simulator:
     def __init__(self, root):
         self.root = root
-        root.title('出口见  ·  纪念照双端模拟器')
+        root.title('SlideX  ·  纪念照双端模拟器')
         root.configure(bg=BG, padx=24, pady=18)
         self.events = queue.SimpleQueue()
         self.round = Round()
@@ -178,7 +178,7 @@ class Simulator:
 
         header = tk.Frame(root, bg=BG)
         header.pack(fill='x')
-        label(header, '出口见', 26, bold=True).pack(side='left')
+        label(header, 'SlideX', 26, bold=True).pack(side='left')
         label(header, '  /  双格纪念照模拟器', 16, MUTED).pack(side='left')
         self.session = label(header, color=MUTED)
         self.session.pack(side='right')

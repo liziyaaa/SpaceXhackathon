@@ -32,7 +32,7 @@ settings.configure(
     MIDDLEWARE=[__name__+".guards", "django.middleware.csrf.CsrfViewMiddleware"],
 )
 from django.core.wsgi import get_wsgi_application
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.urls import path, re_path
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST, require_GET
@@ -269,7 +269,7 @@ def overview(req):
 def page(req,name):
     # 限定静态文件，任何相册对象都不在 public/
     kinds={".html":"text/html; charset=utf-8",".css":"text/css",".js":"text/javascript",
-           ".webmanifest":"application/manifest+json",".png":"image/png"}
+           ".webmanifest":"application/manifest+json",".png":"image/png",".svg":"image/svg+xml"}
     f=PUBLIC/name
     if not f.is_file() or f.suffix not in kinds:
         return HttpResponse(status=404)
@@ -282,9 +282,10 @@ def sample(req,side):
 
 
 urlpatterns=[
-    path("",page,{"name":"desk.html"}),path("take/",page,{"name":"take.html"}),
+    path("",lambda request: HttpResponseRedirect('/card/')),
+    path("card/",page,{"name":"take.html"}),path("take/",page,{"name":"take.html"}),
     path("ops/",page,{"name":"ops/index.html"}),
-    re_path(r"^(?P<name>(?:ops/)?[a-z0-9-]+\.(?:js|css|webmanifest|png))$",page),
+    re_path(r"^(?P<name>(?:ops/)?[a-z0-9-]+\.(?:js|css|webmanifest|png|svg))$",page),
     re_path(r"^sample/(?P<side>entry|exit)\.jpg$",sample),
     path("api/start/",boot),path("api/desk/",desk_boot),
     path("api/issue/",issue),path("api/pair/",pair),
@@ -297,7 +298,7 @@ application = get_wsgi_application()
 if __name__=="__main__":
     threading.Thread(target=sweep,daemon=True).start()
     with make_server("127.0.0.1",PORT,application) as server:
-        print("本机示范 • 出口侧台 "+ORIGIN+"/   运营看板 "+ORIGIN+"/ops/   Ctrl+C 关闭并清空相册",flush=True)
+        print("SlideX • 纪念卡 "+ORIGIN+"/card/   运营看板 "+ORIGIN+"/ops/   Ctrl+C 关闭",flush=True)
         if "--no-browser" not in sys.argv:
             webbrowser.open(ORIGIN+"/")
         try:
