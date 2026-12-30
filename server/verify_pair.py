@@ -1,5 +1,6 @@
 """Opt-in public smoke test. Creates and deletes ONLY its own synthetic album."""
 import argparse
+import http.client
 import http.cookiejar
 import io
 import json
@@ -23,26 +24,36 @@ class Visitor:
         self.http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
         self.get('/')
 
+    def fetch(self, request):
+        for attempt in range(3):
+            try:
+                with self.http.open(request, timeout=15) as response:
+                    return response.read()
+            except urllib.error.HTTPError:
+                raise
+            except (OSError, http.client.HTTPException):
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt)
+
     def get(self, path):
-        with self.http.open(ORIGIN+path, timeout=15) as response:
-            return response.read()
+        return self.fetch(ORIGIN+path)
 
     def post(self, path, **data):
         token = next(c.value for c in self.jar if c.name == '__Host-sxcsrf')
         request = urllib.request.Request(ORIGIN+path, data=urllib.parse.urlencode(data).encode(),
                                          headers={'Origin': ORIGIN, 'X-CSRFToken': token})
-        with self.http.open(request, timeout=15) as response:
-            return json.load(response)
+        return json.loads(self.fetch(request))
 
 
-def rejected(code, call, *args, **kwargs):
+def rejected(expected_status, call, *args, **kwargs):
     try:
         call(*args, **kwargs)
     except urllib.error.HTTPError as error:
-        if error.code == code:
+        if error.code == expected_status:
             return
         raise
-    raise AssertionError(f'expected HTTP {code}')
+    raise AssertionError(f'expected HTTP {expected_status}')
 
 
 def run(wait):
