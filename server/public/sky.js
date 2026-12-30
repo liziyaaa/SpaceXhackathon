@@ -23,6 +23,51 @@
   const motion=matchMedia('(prefers-reduced-motion: reduce)'),sin=Math.sin,cos=Math.cos
   const colors=['#ff9c76','#ffaaee','#bd81ff','#86cfff','#ffe9a5']
   let id,last=0,t=0,w,h,scale,compact
+  // Only the rows below the shoreline move. Sample glints from the reflected lights.
+  const water=document.createElement('canvas'),ctx=water.getContext('2d')
+  const portrait=matchMedia('(max-aspect-ratio:1/1)'),scene=new Image()
+  water.className='ripples';sky.append(water)
+  let shore,glints=[],lastWave=0
+  function loadWater(){
+    water.hidden=true
+    if(!motion.matches)scene.src=portrait.matches?'/dusk.png':'/night.png'
+  }
+  scene.onload=()=>{
+    const width=scene.naturalWidth,height=scene.naturalHeight
+    shore=Math.floor(height*.876)+1
+    water.width=width;water.height=height-shore
+    water.style.height=100*water.height/height+'%'
+    ctx.drawImage(scene,0,-shore)
+    const pixels=ctx.getImageData(0,0,width,water.height).data
+    glints=[]
+    for(let y=1;y<water.height;y++){
+      for(let x=3+(y*29)%7;x<width-3;x+=7){
+        const i=4*(y*width+x),r=pixels[i],g=pixels[i+1],b=pixels[i+2]
+        if(r+g+b<280)continue
+        const color=r>b?'#ffdfa0':g>r?'#94ecff':'#e1b6ff'
+        glints.push({x,y,color,phase:x*.37+y*5,speed:1.6+(x%17)*.07})
+      }
+    }
+    water.hidden=motion.matches
+  }
+  function ripple(){
+    if(water.hidden||t-lastWave<1/24)return
+    lastWave=t
+    const {width,height}=water
+    ctx.globalAlpha=1
+    for(let y=0;y<height;y++){
+      const dx=(.5+1.3*y/height)*(sin(y*1.83+t*1.65)+.55*sin(y*.64-t*2.1))
+      ctx.drawImage(scene,0,shore+y,width,1,dx,y,width,1)
+    }
+    for(const {x,y,color,phase,speed} of glints){
+      const v=Math.max(0,sin(t*speed+phase))**6
+      if(v<.04)continue
+      ctx.globalAlpha=.62*v;ctx.fillStyle=color
+      ctx.fillRect(x+2*sin(t*1.4+phase),y,1+3*v,1)
+    }
+  }
+  portrait.addEventListener('change',loadWater)
+  motion.addEventListener('change',loadWater);loadWater()
   function resize(){
     w=sky.clientWidth;h=sky.clientHeight;compact=w<h||w<760
     scale=Math.min(compact?w/420:w/845,h/340,2.8)
@@ -59,7 +104,7 @@
   }
   function step(now){
     if(last)t+=Math.min(60,now-last)/1000
-    last=now;paint();id=requestAnimationFrame(step)
+    last=now;paint();ripple();id=requestAnimationFrame(step)
   }
   function start(){
     cancelAnimationFrame(id);last=0

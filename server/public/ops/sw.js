@@ -1,4 +1,4 @@
-const cacheName='slide-ops-static-v5'
+const cacheName='slide-ops-static-v6'
 const shell=['/ops/offline.html','/ops/main.css','/ops/main.js','/ops/app.webmanifest','/ops/icon-192.png','/ops/icon-512.png','/ops/icon-180.png','/brand.svg','/night.png','/dusk.png','/sky.css','/sky.js','/swim.png','/cloud0.png','/cloud1.png','/cloud2.png']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(shell)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
